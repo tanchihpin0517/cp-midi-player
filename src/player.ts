@@ -1,4 +1,5 @@
 import { idleAudioEngines } from "./idle-audio-engines";
+import { downloadBuffer, type DownloadProgress } from "./download";
 import {
   Sequencer,
   WorkletSynthesizer,
@@ -101,7 +102,7 @@ export type PlayerHost = {
   requestSoundFont?(kind: "default" | "custom"): void;
   /** Resolves undefined when the user cancels. Omit to hide WAV export. */
   beginAudioExport?(suggestedName: string): Promise<AudioExportWriter | undefined>;
-  fetchSoundBank?(url: string): Promise<ArrayBuffer>;
+  fetchSoundBank?(url: string, onProgress?: DownloadProgress): Promise<ArrayBuffer>;
   onPlaybackChange?(playing: boolean): void;
 };
 
@@ -985,10 +986,19 @@ async function buildSoundFontEngine(uri: string, label: string, generation: numb
   setSoundFontState("loading", `Loading ${label}…`);
 
   try {
+    const onProgress: DownloadProgress = (received, total) => {
+      if (stale()) return;
+      const size = (received / 1024 / 1024).toFixed(1);
+      const progress = total
+        ? `${Math.min(100, Math.floor(received / total * 100))}% · ${size} / ${(total / 1024 / 1024).toFixed(1)} MB`
+        : `${size} MB`;
+      setSoundFontState("loading", `Downloading ${label}… ${progress}`);
+    };
     const soundBank = host.fetchSoundBank
-      ? await host.fetchSoundBank(uri)
-      : await fetchArrayBuffer(uri, label);
+      ? await host.fetchSoundBank(uri, onProgress)
+      : await downloadBuffer(uri, onProgress);
     if (stale()) return false;
+    setSoundFontState("loading", `Initializing ${label}…`);
 
     const previousEngineTime =
       playback.playing && sequencer && !sequencer.paused
@@ -1491,13 +1501,8 @@ async function ensureSoundFontReady(): Promise<boolean> {
   ) {
     return true;
   }
-  if (soundFontState === "error") {
-    showStatus(
-      host.requestSoundFont
-        ? "The default SoundFont could not be loaded. Choose Custom in the SoundFont menu to use another bank."
-        : "The SoundFont could not be loaded. Check the network connection and try again."
-    );
-  } else {
+  // Keep the specific download/initialization error shown by the loader.
+  if (soundFontState !== "error") {
     showStatus("The bundled SoundFont is still being prepared.");
   }
   return false;

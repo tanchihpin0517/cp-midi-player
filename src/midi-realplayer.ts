@@ -1,4 +1,5 @@
 import playerStyles from "./player.css";
+import { downloadBuffer, type DownloadProgress } from "./download";
 import {
   createMidiRealPlayer,
   type AudioExportWriter,
@@ -26,7 +27,7 @@ export type MountOptions = {
   theme?: "auto" | "dark" | "light";
   /** Pause other players on the page when this one starts. Default true. */
   exclusive?: boolean;
-  /** Fetch the SoundFont at mount instead of on first play. Default false. */
+  /** Fetch the SoundFont at mount instead of on first play. Default true. */
   preloadSoundFont?: boolean;
   /** localStorage key for remembering mute/solo/volume/view state. Off by default. */
   persistKey?: string;
@@ -88,6 +89,11 @@ let defaultAssetBase = "";
 const players = new Set<MidiRealPlayer>();
 const soundBanks = new Map<string, Promise<ArrayBuffer>>();
 const soundBankUsers = new Map<string, number>();
+const soundBankProgress = new Map<string, {
+  listeners: Set<DownloadProgress>;
+  received: number;
+  total?: number;
+}>();
 
 function retainSoundBank(url: string): void {
   soundBankUsers.set(url, (soundBankUsers.get(url) ?? 0) + 1);
@@ -165,7 +171,7 @@ export function mount(target: HTMLElement, options: MountOptions): MidiRealPlaye
     fileName,
     workletUrl: asset("spessasynth_processor.min.js"),
     soundFont: defaultSoundFont,
-    preloadSoundFont: options.preloadSoundFont ?? false,
+    preloadSoundFont: options.preloadSoundFont ?? true,
     viewerState: options.viewMode ? { viewMode: options.viewMode } : undefined,
     defaultViewMode: "arrangement",
     audioTracks: options.audioTracks?.map((track) => ({
@@ -286,22 +292,36 @@ function registerSoundBank(bytes: ArrayBuffer): string {
   return key;
 }
 
-async function fetchSoundBank(url: string): Promise<ArrayBuffer> {
+async function fetchSoundBank(url: string, onProgress?: DownloadProgress): Promise<ArrayBuffer> {
   let pending = soundBanks.get(url);
   if (!pending) {
-    pending = fetch(url).then((response) => {
-      if (!response.ok) {
-        throw new Error(`The SoundFont could not be downloaded (HTTP ${response.status}).`);
+    const progress = { listeners: new Set<DownloadProgress>(), received: 0, total: undefined as number | undefined };
+    soundBankProgress.set(url, progress);
+    pending = downloadBuffer(url, (received, total) => {
+      progress.received = received;
+      progress.total = total;
+      for (const listener of progress.listeners) listener(received, total);
+    }).finally(() => {
+      if (soundBankProgress.get(url) === progress) {
+        soundBankProgress.delete(url);
       }
-      return response.arrayBuffer();
     });
     soundBanks.set(url, pending);
     pending.catch(() => {
       if (soundBanks.get(url) === pending) soundBanks.delete(url);
     });
   }
+  const progress = soundBankProgress.get(url);
+  if (onProgress && progress) {
+    progress.listeners.add(onProgress);
+    onProgress(progress.received, progress.total);
+  }
   // The synthesizer takes ownership of the buffer it receives, so hand out copies.
-  return (await pending).slice(0);
+  try {
+    return (await pending).slice(0);
+  } finally {
+    if (onProgress) progress?.listeners.delete(onProgress);
+  }
 }
 
 let fontInjected = false;
@@ -358,6 +378,7 @@ const OBSERVED = [
   "persist-key",
   "view-mode",
   "preload",
+  "no-preload",
   "no-export",
   "soundfont-menu",
   "no-exclusive",
@@ -483,7 +504,7 @@ export class MidiRealPlayerElement extends HTMLElement {
       persistKey: this.getAttribute("persist-key") ?? undefined,
       viewMode:
         viewMode === "arrangement" || viewMode === "piano-roll" ? viewMode : undefined,
-      preloadSoundFont: this.hasAttribute("preload"),
+      preloadSoundFont: !this.hasAttribute("no-preload"),
       wavExport: !this.hasAttribute("no-export"),
       soundFontMenu: this.hasAttribute("soundfont-menu"),
       exclusive: !this.hasAttribute("no-exclusive"),

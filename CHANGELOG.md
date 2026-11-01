@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Preload SoundFonts by default. Use `no-preload` on the custom element or
+  `preloadSoundFont: false` with `mount()` to defer loading until first play.
+- Show SoundFont download progress and distinguish downloading from engine
+  initialization. Stalled downloads time out after 30 seconds without data and
+  can be retried.
+
 ## 0.1.3
 
 - Retain the three most recently used idle audio engines without a timeout,

@@ -80,7 +80,8 @@ track. Without it, recordings appear above all MIDI tracks.
 | `soundfont` | SF2, SF3 or DLS URL; defaults to GeneralUser GS |
 | `file-name` | name shown in messages and used for the exported WAV |
 | `persist-key` | remember mute, solo, volume and view per visitor in `localStorage` |
-| `preload` | download the SoundFont at once instead of on first play |
+| `no-preload` | defer SoundFont loading until first play; otherwise it preloads by default |
+| `preload` | retained for compatibility; preloading is now the default |
 | `asset-base` | folder holding the player's assets; see [Self-hosting](#self-hosting) |
 | `audio`, `audio-label`, `audio-offset` | one recording without a child element |
 | `no-export` | hide the Export WAV button |
@@ -88,6 +89,10 @@ track. Without it, recordings appear above all MIDI tracks.
 | `no-exclusive` | keep playing when another player on the page starts |
 
 Set the player height with CSS: `midi-realplayer { height: 24rem; }`.
+
+Players preload their SoundFont when mounted and share the download on the same
+page. Playback still requires a user action. Pass `preloadSoundFont: false` to
+`mount()`, or add `no-preload` to the element, to load only on first play.
 
 ## JavaScript
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.4
 
 - Preload SoundFonts by default. Use `no-preload` on the custom element or
   `preloadSoundFont: false` with `mount()` to defer loading until first play.

@@ -17,7 +17,7 @@ Play MIDI and audio in your browser, just like in your DAW.
 Add these two lines to your page:
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/npm/midi-realplayer@0.1.3"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/midi-realplayer@latest"></script>
 
 <midi-realplayer src="song.mid"></midi-realplayer>
 ```
@@ -38,7 +38,7 @@ so you do not need to supply a SoundFont to get started.
 ### From a CDN
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/npm/midi-realplayer@0.1.3"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/midi-realplayer@latest"></script>
 ```
 
 ### From npm
@@ -172,7 +172,7 @@ npm run build     # writes dist/
 npx http-server . # then open /demo/
 ```
 
-The demo loads the published `midi-realplayer@0.1.3` package from jsDelivr,
+The demo loads the latest published `midi-realplayer` package from jsDelivr,
 including its SoundFont and worklet. It does not load the local `dist/` build.
 To try local changes, change the demo's script URL to `../dist/midi-realplayer.js`.
 

@@ -274,6 +274,16 @@ select:focus-visible {
   /* Covers are dark artwork in both themes; this shows only while art loads. */
   background: rgb(12, 16, 22);
   isolation: isolate;
+  /* Its height is always explicit, so it can answer height queries below. */
+  container: track-cover / size;
+}
+
+/* Short rows have no room for the index above the name; drop it rather than
+   let the two overlap. */
+@container track-cover (max-height: 4.25rem) {
+  .track-cover-number {
+    display: none;
+  }
 }
 
 .track-cover::after {

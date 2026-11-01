@@ -7,6 +7,12 @@
 - Show SoundFont download progress and distinguish downloading from engine
   initialization. Stalled downloads time out after 30 seconds without data and
   can be retried.
+- Play on plain-HTTP pages. Browsers only expose AudioWorklet in secure
+  contexts, so the synthesizer now falls back to running on the main thread
+  through a ScriptProcessorNode; WAV export works there too.
+- Keep muted tracks' notes visible, dimmed, in both the track and piano-roll
+  views.
+- Hide the track index on short track rows instead of overlapping the name.
 
 ## 0.1.3
 

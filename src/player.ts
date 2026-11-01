@@ -1,6 +1,12 @@
 import { idleAudioEngines } from "./idle-audio-engines";
 import { downloadBuffer, type DownloadProgress } from "./download";
 import {
+  createFallbackWorkletCreator,
+  needsWorkletFallback,
+  type FallbackWorkletNode,
+  type WorkletNodeCreator
+} from "./worklet-fallback";
+import {
   Sequencer,
   WorkletSynthesizer,
   audioBufferToWav
@@ -188,6 +194,8 @@ type AudioTrackModel = {
 const AUDIO_TRACK_RGB = ["143, 152, 166", "179, 154, 114", "127, 163, 155", "168, 143, 176"];
 const WAVEFORM_BINS_PER_SECOND = 40;
 const AUDIO_DECODE_SAMPLE_RATE = 44_100;
+/** Muted tracks keep their notes on screen at this fraction of normal opacity. */
+const MUTED_NOTE_ALPHA = 0.22;
 
 type SoundFontState = "missing" | "loading" | "ready" | "error";
 
@@ -981,6 +989,26 @@ function loadSoundFont(uri: string, label: string): Promise<boolean> {
   return pending;
 }
 
+/**
+ * Registers the synth processor on `context`. Plain-HTTP pages have no
+ * AudioWorklet, so there the processor runs on the main thread instead and
+ * the returned config routes WorkletSynthesizer to that stand-in node.
+ */
+async function prepareSynthWorklet(
+  context: BaseAudioContext,
+  fallbackNodes?: FallbackWorkletNode[]
+): Promise<{ audioNodeCreators: { worklet: WorkletNodeCreator } } | undefined> {
+  if (!needsWorkletFallback(context)) {
+    await context.audioWorklet.addModule(workletUri);
+    return undefined;
+  }
+  return {
+    audioNodeCreators: {
+      worklet: await createFallbackWorkletCreator(workletUri, context, fallbackNodes)
+    }
+  };
+}
+
 async function buildSoundFontEngine(uri: string, label: string, generation: number): Promise<boolean> {
   const stale = () => destroyed || generation !== engineGeneration;
   setSoundFontState("loading", `Loading ${label}…`);
@@ -1009,9 +1037,9 @@ async function buildSoundFontEngine(uri: string, label: string, generation: numb
     loadedSoundBank = soundBank.slice(0);
 
     audioContext = new AudioContext();
-    await audioContext.audioWorklet.addModule(workletUri);
+    const synthConfig = await prepareSynthWorklet(audioContext);
     if (stale()) { releaseEngine(); return false; }
-    synthesizer = new WorkletSynthesizer(audioContext);
+    synthesizer = new WorkletSynthesizer(audioContext, synthConfig);
     synthesizer.connect(audioContext.destination);
     await synthesizer.isReady;
     if (stale()) { releaseEngine(); return false; }
@@ -1592,9 +1620,10 @@ async function renderAndWriteAudioExport(writer: AudioExportWriter): Promise<voi
         playbackBinary.slice(0),
         fileName
       );
-      await offlineContext.audioWorklet.addModule(workletUri);
+      const fallbackNodes: FallbackWorkletNode[] = [];
+      const offlineConfig = await prepareSynthWorklet(offlineContext, fallbackNodes);
       const snapshot = await synthesizer.getSnapshot();
-      offlineSynthesizer = new WorkletSynthesizer(offlineContext);
+      offlineSynthesizer = new WorkletSynthesizer(offlineContext, offlineConfig);
       offlineSynthesizer.connect(offlineContext.destination);
       await offlineSynthesizer.startOfflineRender({
         midiSequence: exportMidi,
@@ -1611,6 +1640,19 @@ async function renderAndWriteAudioExport(writer: AudioExportWriter): Promise<voi
           initialPlaybackRate: 1
         }
       });
+      // Without AudioWorklet the offline graph cannot pull from the synth, so
+      // render it by hand and mix it in as one more buffer layer.
+      const fallbackNode = fallbackNodes[0];
+      if (fallbackNode) {
+        const synthBuffer = offlineContext.createBuffer(2, offlineContext.length, sampleRate);
+        await fallbackNode.renderInto(synthBuffer, (fraction) => {
+          showStatus(`Rendering the audible tracks to WAV… ${Math.round(fraction * 100)}%`);
+        });
+        const source = offlineContext.createBufferSource();
+        source.buffer = synthBuffer;
+        source.connect(offlineContext.destination);
+        source.start(0);
+      }
     }
     const rendered = await offlineContext.startRendering();
     offlineSynthesizer?.destroy();
@@ -2073,10 +2115,13 @@ function renderCanvas(): void {
   context.clip();
 
   const audibleTrackIds = getAudibleMidiTrackIds();
-  for (const track of tracks) {
-    if (!audibleTrackIds.has(track.id)) {
-      continue;
-    }
+  // Muted tracks stay visible but dimmed, drawn first so audible notes sit on top.
+  const drawOrder = [
+    ...tracks.filter((track) => !audibleTrackIds.has(track.id)),
+    ...tracks.filter((track) => audibleTrackIds.has(track.id))
+  ];
+  for (const track of drawOrder) {
+    const alphaScale = audibleTrackIds.has(track.id) ? 1 : MUTED_NOTE_ALPHA;
     for (const note of track.notes) {
       const noteEnd = note.time + Math.max(note.duration, 0.004);
       if (noteEnd < viewStart || note.time > viewEnd) {
@@ -2098,7 +2143,7 @@ function renderCanvas(): void {
       const drawWidth = Math.max(1, noteWidth - noteInset * 2);
       const radius = Math.min(2.5, drawWidth / 2, noteHeight / 2);
       context.fillStyle = track.color;
-      context.globalAlpha = 0.42 + note.velocity * 0.58;
+      context.globalAlpha = (0.42 + note.velocity * 0.58) * alphaScale;
       context.beginPath();
       context.roundRect(x + noteInset, y, drawWidth, noteHeight, radius);
       context.fill();
@@ -2185,9 +2230,7 @@ function renderArrangementCanvas(
     context.stroke();
     context.globalAlpha = 1;
 
-    if (!audibleTrackIds.has(track.id)) {
-      return;
-    }
+    const alphaScale = audibleTrackIds.has(track.id) ? 1 : MUTED_NOTE_ALPHA;
     let trackMinPitch = 127;
     let trackMaxPitch = 0;
     for (const note of track.notes) {
@@ -2215,7 +2258,7 @@ function renderArrangementCanvas(
         viewEnd
       );
       context.fillStyle = track.color;
-      context.globalAlpha = 0.5 + note.velocity * 0.5;
+      context.globalAlpha = (0.5 + note.velocity * 0.5) * alphaScale;
       context.beginPath();
       context.roundRect(
         rect.x,

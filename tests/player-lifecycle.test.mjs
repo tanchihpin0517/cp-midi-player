@@ -63,7 +63,7 @@ test("player lifecycle: 100 mounts, idle eviction, resume, stop, end, and destru
     pause() { this.paused = true; }
   }
   const globals = {
-    testAudio: { Synth, Sequence }, AudioContext: Context,
+    testAudio: { Synth, Sequence }, AudioContext: Context, AudioWorkletNode: class {},
     window: { setTimeout: (...args) => setTimeout(...args), devicePixelRatio: 1 },
     ResizeObserver: class { observe() {} disconnect() {} },
     getComputedStyle: () => ({ getPropertyValue: () => "", fontSize: "12px" }),

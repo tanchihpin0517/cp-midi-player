@@ -1,15 +1,15 @@
 import { resolveAssetBase } from "./asset-base";
-import { defineElement, setDefaultAssetBase } from "./midi-realplayer";
+import { defineElement, setDefaultAssetBase } from "./cp-midi-player";
 
 declare const __MRP_VERSION__: string;
 
 setDefaultAssetBase(resolveAssetBase(import.meta.url, __MRP_VERSION__));
 defineElement();
 
-export * from "./midi-realplayer";
+export * from "./cp-midi-player";
 
 declare global {
   interface HTMLElementTagNameMap {
-    "midi-realplayer": import("./midi-realplayer").MidiRealPlayerElement;
+    "cp-midi-player": import("./cp-midi-player").CpMidiPlayerElement;
   }
 }

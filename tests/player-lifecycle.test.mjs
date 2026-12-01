@@ -74,12 +74,12 @@ test("player lifecycle: 100 mounts, idle eviction, resume, stop, end, and destru
   for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
   const players = [];
   try {
-    const { createMidiRealPlayer } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`);
+    const { createCpMidiPlayer } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`);
     const midi = new MIDIBuilder({ format: 0, initialTempo: 120, timeDivision: 480 });
     midi.noteOn(0, 0, 0, 60, 100); midi.noteOff(9600, 0, 0, 60); midi.flush(true);
     const create = (fetchSoundBank = async () => new ArrayBuffer(8)) => {
       const app = new Element();
-      const player = createMidiRealPlayer({
+      const player = createCpMidiPlayer({
         app, keyboardTarget: app, pointerTarget: app, midi: midi.writeMIDI(), fileName: "test.mid",
         workletUrl: "worklet.js", soundFont: { url: "bank.sf3", label: "Bank", custom: false },
         preloadSoundFont: false, host: { fetchSoundBank }

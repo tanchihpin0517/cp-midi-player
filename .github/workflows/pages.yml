@@ -1,9 +1,16 @@
 name: Demo site
 
+# The public demo changes only with a release: it is built from the same tag
+# that publish.yml sends to npm. Pushes to main do not touch it.
 on:
-  push:
-    branches: [main]
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to deploy (for example v0.1.0)
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -16,16 +23,25 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch' || (!github.event.release.prerelease && !github.event.release.draft)
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      # The demo uses the published npm package via jsDelivr, including its assets.
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # The demo pages load the player from ../dist/, so the build ships with them.
       - run: |
           mkdir -p _site
-          cp -r demo _site/
+          cp -r demo dist _site/
           printf '<!doctype html><meta http-equiv="refresh" content="0; url=demo/"><link rel="canonical" href="demo/">' > _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

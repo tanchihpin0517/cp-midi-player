@@ -143,7 +143,7 @@ export type PlayerConfig = {
   host: PlayerHost;
 };
 
-export type MidiRealPlayer = {
+export type CpMidiPlayer = {
   readonly duration: number;
   /** MIDI tracks plus audio tracks, once ready has resolved. */
   readonly trackCount: number;
@@ -199,7 +199,7 @@ const MUTED_NOTE_ALPHA = 0.22;
 
 type SoundFontState = "missing" | "loading" | "ready" | "error";
 
-export function createMidiRealPlayer(config: PlayerConfig): MidiRealPlayer {
+export function createCpMidiPlayer(config: PlayerConfig): CpMidiPlayer {
 const { app, host } = config;
 const initialViewerState = normalizeViewerState(config.viewerState);
 const localViewerState = normalizeViewerState(host.loadState?.());

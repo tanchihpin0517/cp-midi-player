@@ -62,7 +62,7 @@ async function mountAll() {
     const number = document.createElement("span");
     number.textContent = String(i + 1).padStart(3, "0");
     heading.append(number, ` ${samples[i % samples.length]}`);
-    const element = document.createElement("midi-realplayer");
+    const element = document.createElement("cp-midi-player");
     element.setAttribute("src", samples[i % samples.length]);
     element.setAttribute("no-export", "");
     element.addEventListener("play", () => {
@@ -139,6 +139,6 @@ try {
   if (!isSecureContext || !NativeAudioContext) {
     throw new Error("請使用 HTTPS 網址（電腦可用 localhost），此環境無法測試 AudioWorklet 播放。");
   }
-  await import("../dist/midi-realplayer.js");
+  await import("../dist/cp-midi-player.js");
   await mountAll();
 } catch (error) { fail(error); }

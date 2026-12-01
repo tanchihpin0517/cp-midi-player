@@ -18,13 +18,13 @@ const shared = {
   define: { __MRP_VERSION__: JSON.stringify(version) }
 };
 const builds = [
-  { ...shared, entryPoints: [resolve(root, "src/esm.ts")], outfile: resolve(dist, "midi-realplayer.js"), format: "esm" },
+  { ...shared, entryPoints: [resolve(root, "src/esm.ts")], outfile: resolve(dist, "cp-midi-player.js"), format: "esm" },
   {
     ...shared,
     entryPoints: [resolve(root, "src/iife.ts")],
-    outfile: resolve(dist, "midi-realplayer.iife.js"),
+    outfile: resolve(dist, "cp-midi-player.iife.js"),
     format: "iife",
-    globalName: "MidiRealPlayer"
+    globalName: "CpMidiPlayer"
   }
 ];
 

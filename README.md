@@ -1,14 +1,14 @@
-# midi-realplayer
+# cp-midi-player
 
-[![npm](https://img.shields.io/npm/v/midi-realplayer)](https://www.npmjs.com/package/midi-realplayer)
-[![jsDelivr](https://data.jsdelivr.com/v1/package/npm/midi-realplayer/badge)](https://www.jsdelivr.com/package/npm/midi-realplayer)
+[![npm](https://img.shields.io/npm/v/cp-midi-player)](https://www.npmjs.com/package/cp-midi-player)
+[![jsDelivr](https://data.jsdelivr.com/v1/package/npm/cp-midi-player/badge)](https://www.jsdelivr.com/package/npm/cp-midi-player)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 Designed for music researchers building demo pages and listening tests.
 Play MIDI and audio in your browser, just like in your DAW.
 
 <p align="center">
-  <a href="https://vaclisinc.github.io/midi-realplayer/">
+  <a href="https://tanchihpin0517.github.io/cp-midi-player/">
     <img src="docs/player-modern-five-tracks.png" alt="Five-track MIDI player with modern instrument artwork, notes, and mute, solo and volume controls">
   </a><br>
   <sub>(Click the image to try the live demo.)</sub>
@@ -17,9 +17,9 @@ Play MIDI and audio in your browser, just like in your DAW.
 Add these two lines to your page:
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/npm/midi-realplayer@latest"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/cp-midi-player@latest"></script>
 
-<midi-realplayer src="song.mid"></midi-realplayer>
+<cp-midi-player src="song.mid"></cp-midi-player>
 ```
 
 No build step is needed. The player includes a default set of instrument sounds,
@@ -38,17 +38,17 @@ so you do not need to supply a SoundFont to get started.
 ### From a CDN
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/npm/midi-realplayer@latest"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/cp-midi-player@latest"></script>
 ```
 
 ### From npm
 
 ```sh
-npm install midi-realplayer
+npm install cp-midi-player
 ```
 
 ```js
-import "midi-realplayer"; // registers <midi-realplayer>
+import "cp-midi-player"; // registers <cp-midi-player>
 ```
 
 The package has no runtime dependencies. With a bundler (Vite, webpack,
@@ -59,11 +59,11 @@ same version on jsDelivr. To serve them yourself, see
 ### Audio tracks
 
 ```html
-<midi-realplayer src="song.mid">
-  <midi-realplayer-audio src="mix.mp3" label="Mixture"></midi-realplayer-audio>
-  <midi-realplayer-audio src="vocals.mp3" label="Vocals stem"></midi-realplayer-audio>
-  <midi-realplayer-audio src="bass.mp3" label="Bass stem" offset="0.25"></midi-realplayer-audio>
-</midi-realplayer>
+<cp-midi-player src="song.mid">
+  <cp-midi-player-audio src="mix.mp3" label="Mixture"></cp-midi-player-audio>
+  <cp-midi-player-audio src="vocals.mp3" label="Vocals stem"></cp-midi-player-audio>
+  <cp-midi-player-audio src="bass.mp3" label="Bass stem" offset="0.25"></cp-midi-player-audio>
+</cp-midi-player>
 ```
 
 `offset="0.25"` delays a recording by 0.25 seconds; a negative value skips its
@@ -88,7 +88,7 @@ track. Without it, recordings appear above all MIDI tracks.
 | `soundfont-menu` | show a SoundFont menu so visitors can load their own bank |
 | `no-exclusive` | keep playing when another player on the page starts |
 
-Set the player height with CSS: `midi-realplayer { height: 24rem; }`.
+Set the player height with CSS: `cp-midi-player { height: 24rem; }`.
 
 Players preload their SoundFont when mounted and share the download on the same
 page. Playback still requires a user action. Pass `preloadSoundFont: false` to
@@ -97,7 +97,7 @@ page. Playback still requires a user action. Pass `preloadSoundFont: false` to
 ## JavaScript
 
 ```js
-const player = document.querySelector("midi-realplayer");
+const player = document.querySelector("cp-midi-player");
 
 player.addEventListener("play", () => console.log("playing"));
 player.addEventListener("pause", () => console.log("paused at", player.currentTime));
@@ -113,7 +113,7 @@ To render into an element you already have, or to pass bytes instead of URLs,
 use `mount()`:
 
 ```js
-import { mount } from "midi-realplayer";
+import { mount } from "cp-midi-player";
 
 const player = mount(document.querySelector("#slot"), {
   src: midiArrayBuffer, // URL or ArrayBuffer
@@ -126,7 +126,7 @@ const player = mount(document.querySelector("#slot"), {
 player.destroy();
 ```
 
-TypeScript types are included, and `document.querySelector("midi-realplayer")`
+TypeScript types are included, and `document.querySelector("cp-midi-player")`
 is typed as the player element.
 
 ## SoundFonts and assets
@@ -140,11 +140,11 @@ Audio recordings are decoded into memory, so short excerpts work best.
 ### Self-hosting
 
 To serve everything from your own site (for offline use or a strict content
-security policy), copy `node_modules/midi-realplayer/dist/` to your server
+security policy), copy `node_modules/cp-midi-player/dist/` to your server
 and load the script from there:
 
 ```html
-<script type="module" src="/static/midi-realplayer/midi-realplayer.js"></script>
+<script type="module" src="/static/cp-midi-player/cp-midi-player.js"></script>
 ```
 
 A script loaded from its own `dist/` folder finds the assets next to itself.
@@ -152,8 +152,8 @@ When the script is bundled into your app instead, point the player at the
 copied folder with the `asset-base` attribute, or once for the whole page:
 
 ```js
-import { setDefaultAssetBase } from "midi-realplayer";
-setDefaultAssetBase("/static/midi-realplayer/");
+import { setDefaultAssetBase } from "cp-midi-player";
+setDefaultAssetBase("/static/cp-midi-player/");
 ```
 
 ## Browser support
@@ -172,18 +172,26 @@ npm run build     # writes dist/
 npx http-server . # then open /demo/
 ```
 
-The demo loads the latest published `midi-realplayer` package from jsDelivr,
-including its SoundFont and worklet. It does not load the local `dist/` build.
-To try local changes, change the demo's script URL to `../dist/midi-realplayer.js`.
+The demo pages load the player from `../dist/`, so run `npm run build` after
+each change and reload.
 
 ## Publishing
 
-GitHub releases tagged `v<version>` publish to npm. Update the package version,
-lockfile and changelog first. The npm Trusted Publisher must point to
-`vaclisinc/midi-realplayer`, workflow `publish.yml`, with no environment name.
+GitHub releases tagged `v<version>` publish to npm and redeploy the demo site
+from the same tag; pushes to `main` leave both alone. Update the package
+version, lockfile and changelog first. The npm Trusted Publisher must point to
+`tanchihpin0517/cp-midi-player`, workflow `publish.yml`, with no environment name.
+The `github-pages` environment must allow deployments from `v*` tags
+(Settings → Environments → github-pages → Deployment branches and tags).
 
 ## License
 
 MIT. SpessaSynth is Apache-2.0. GeneralUser GS and JetBrains Mono (OFL)
 ship with their license files in `dist/`. The demo's music excerpt is
 CC BY-NC-SA 2.5; see the demo page for credits.
+
+## Credits
+
+cp-midi-player originated from
+[midi-realplayer](https://github.com/vaclisinc/midi-realplayer) 0.1.4 by
+Song-Ze (Jimmy) Yu, released under the MIT License.

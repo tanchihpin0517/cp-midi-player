@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>midi-realplayer · demo</title>
+  <title>cp-midi-player · demo</title>
   <meta name="description" content="Designed for music researchers: present single-track or multi-track MIDI and synchronized audio with MIDI on demo pages and listening tests.">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&display=swap">
-  <!-- Exercise the published package using the same CDN tag shown below. -->
-  <script type="module" src="https://cdn.jsdelivr.net/npm/midi-realplayer@latest"></script>
+  <!-- The player built next to this page: run `npm run build` locally; the Pages
+       workflow builds it from the release tag it deploys. -->
+  <script type="module" src="../dist/cp-midi-player.js"></script>
   <style>
     :root {
       --paper: #ffffff;
@@ -68,16 +69,16 @@
     .case-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; }
     .case h2 { margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -.01em; }
     .case p { margin: 0; max-width: 46rem; color: var(--ink-soft); }
-    midi-realplayer { border: 1px solid var(--rule); }
+    cp-midi-player { border: 1px solid var(--rule); }
     footer { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); font-size: .8125rem; color: var(--muted); }
     footer p { margin: 0 0 .4rem; max-width: 52rem; }
   </style>
 </head>
 <body>
 <main>
-  <a class="site-brand" href="https://vaclis.net" aria-label="vaclis. home">vaclis.</a>
+  <a class="site-brand" href="https://github.com/tanchihpin0517" aria-label="tanchihpin0517 on GitHub">CP.</a>
   <div class="title-row">
-    <h1>midi-realplayer</h1>
+    <h1>cp-midi-player</h1>
     <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark theme">
       <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15.2A8.5 8.5 0 0 1 8.8 3.5 8.5 8.5 0 1 0 20.5 15.2Z"/></svg>
       <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg>
@@ -85,44 +86,44 @@
   </div>
   <p class="lede">Designed for music researchers building demo pages and listening tests. Present single-track or multi-track MIDI, or play audio and MIDI together in sync. Let listeners explore individual parts and listen to MIDI alongside recordings, right in the browser.</p>
   <p class="links">
-    <a href="https://github.com/vaclisinc/midi-realplayer">GitHub</a>
-    <a href="https://www.npmjs.com/package/midi-realplayer">npm</a>
-    <a href="https://github.com/vaclisinc/midi-realplayer#readme">Documentation</a>
+    <a href="https://github.com/tanchihpin0517/cp-midi-player">GitHub</a>
+    <a href="https://www.npmjs.com/package/cp-midi-player">npm</a>
+    <a href="https://github.com/tanchihpin0517/cp-midi-player#readme">Documentation</a>
   </p>
-  <pre>&lt;script type="module" src="https://cdn.jsdelivr.net/npm/midi-realplayer@latest"&gt;&lt;/script&gt;
-&lt;midi-realplayer src="song.mid"&gt;&lt;/midi-realplayer&gt;</pre>
+  <pre>&lt;script type="module" src="https://cdn.jsdelivr.net/npm/cp-midi-player@latest"&gt;&lt;/script&gt;
+&lt;cp-midi-player src="song.mid"&gt;&lt;/cp-midi-player&gt;</pre>
 
   <section class="case" aria-labelledby="case-single">
     <div class="case-head"><h2 id="case-single">One track</h2></div>
     <p>Press Play to hear the piano part. Switch to Roll to see the notes on a piano keyboard. The player adjusts its height to fit this single part.</p>
-    <pre>&lt;midi-realplayer src="piano.mid"&gt;&lt;/midi-realplayer&gt;</pre>
-    <midi-realplayer src="piano.mid"></midi-realplayer>
+    <pre>&lt;cp-midi-player src="piano.mid"&gt;&lt;/cp-midi-player&gt;</pre>
+    <cp-midi-player src="piano.mid"></cp-midi-player>
   </section>
 
   <section class="case" aria-labelledby="case-multi">
     <div class="case-head"><h2 id="case-multi">Many tracks</h2></div>
     <p>Listen to all five parts together, or press S on a track to hear it on its own. M mutes a track, and the menu below its name changes the instrument sound. Switch between Tracks and Roll at the top right.</p>
-    <pre>&lt;midi-realplayer src="muscriptor.mid"&gt;&lt;/midi-realplayer&gt;</pre>
-    <midi-realplayer src="muscriptor.mid"></midi-realplayer>
+    <pre>&lt;cp-midi-player src="muscriptor.mid"&gt;&lt;/cp-midi-player&gt;</pre>
+    <cp-midi-player src="muscriptor.mid"></cp-midi-player>
   </section>
 
   <section class="case" aria-labelledby="case-stems">
     <div class="case-head"><h2 id="case-stems">MIDI + audio</h2></div>
     <p>Each instrument’s recording (stem) sits directly above its MIDI track. Press S on both “Bass stem” and “Bass” to compare them together, then mute either one to listen to the other. They stay synchronized as you play, pause or seek.</p>
-    <pre>&lt;midi-realplayer src="muscriptor.mid"&gt;
-  &lt;midi-realplayer-audio src="audio/vocals.mp3" label="Vocals stem" before-midi-track="1"&gt;&lt;/midi-realplayer-audio&gt;
-  &lt;midi-realplayer-audio src="audio/piano.mp3" label="Piano stem" before-midi-track="2"&gt;&lt;/midi-realplayer-audio&gt;
-  &lt;midi-realplayer-audio src="audio/guitar.mp3" label="Guitar stem" before-midi-track="3"&gt;&lt;/midi-realplayer-audio&gt;
-  &lt;midi-realplayer-audio src="audio/bass.mp3" label="Bass stem" before-midi-track="4"&gt;&lt;/midi-realplayer-audio&gt;
-  &lt;midi-realplayer-audio src="audio/drums.mp3" label="Drums stem" before-midi-track="5"&gt;&lt;/midi-realplayer-audio&gt;
-&lt;/midi-realplayer&gt;</pre>
-    <midi-realplayer id="stems" src="muscriptor.mid">
-      <midi-realplayer-audio src="audio/vocals.mp3" label="Vocals stem" before-midi-track="1"></midi-realplayer-audio>
-      <midi-realplayer-audio src="audio/piano.mp3" label="Piano stem" before-midi-track="2"></midi-realplayer-audio>
-      <midi-realplayer-audio src="audio/guitar.mp3" label="Guitar stem" before-midi-track="3"></midi-realplayer-audio>
-      <midi-realplayer-audio src="audio/bass.mp3" label="Bass stem" before-midi-track="4"></midi-realplayer-audio>
-      <midi-realplayer-audio src="audio/drums.mp3" label="Drums stem" before-midi-track="5"></midi-realplayer-audio>
-    </midi-realplayer>
+    <pre>&lt;cp-midi-player src="muscriptor.mid"&gt;
+  &lt;cp-midi-player-audio src="audio/vocals.mp3" label="Vocals stem" before-midi-track="1"&gt;&lt;/cp-midi-player-audio&gt;
+  &lt;cp-midi-player-audio src="audio/piano.mp3" label="Piano stem" before-midi-track="2"&gt;&lt;/cp-midi-player-audio&gt;
+  &lt;cp-midi-player-audio src="audio/guitar.mp3" label="Guitar stem" before-midi-track="3"&gt;&lt;/cp-midi-player-audio&gt;
+  &lt;cp-midi-player-audio src="audio/bass.mp3" label="Bass stem" before-midi-track="4"&gt;&lt;/cp-midi-player-audio&gt;
+  &lt;cp-midi-player-audio src="audio/drums.mp3" label="Drums stem" before-midi-track="5"&gt;&lt;/cp-midi-player-audio&gt;
+&lt;/cp-midi-player&gt;</pre>
+    <cp-midi-player id="stems" src="muscriptor.mid">
+      <cp-midi-player-audio src="audio/vocals.mp3" label="Vocals stem" before-midi-track="1"></cp-midi-player-audio>
+      <cp-midi-player-audio src="audio/piano.mp3" label="Piano stem" before-midi-track="2"></cp-midi-player-audio>
+      <cp-midi-player-audio src="audio/guitar.mp3" label="Guitar stem" before-midi-track="3"></cp-midi-player-audio>
+      <cp-midi-player-audio src="audio/bass.mp3" label="Bass stem" before-midi-track="4"></cp-midi-player-audio>
+      <cp-midi-player-audio src="audio/drums.mp3" label="Drums stem" before-midi-track="5"></cp-midi-player-audio>
+    </cp-midi-player>
   </section>
 
   <section class="case" aria-labelledby="case-controls">
@@ -134,6 +135,7 @@
   <footer>
     <p>Starting one player pauses the others. The first time you press Play, the player downloads its instrument sounds (GeneralUser GS); later players reuse them.</p>
     <p>Example: a 20-second excerpt of "The Lost Mondays, Volume I" by The Georgia Sam Blues Band (<a href="https://archive.org/details/Georgia_Sam_The_Lost_Mondays_v1">Internet Archive</a>, <a href="https://creativecommons.org/licenses/by-nc-sa/2.5/">CC BY-NC-SA 2.5</a>). The instrument recordings were separated with BS-RoFormer and converted to MIDI with MuScriptor using <a href="https://github.com/vaclisinc/AMTFlow">AMTFlow</a>. These examples were generated by models and may contain errors.</p>
+    <p>Credits: <a href="https://github.com/vaclisinc/midi-realplayer">midi-realplayer</a> by Song-Ze Yu.</p>
   </footer>
 </main>
 <script>
@@ -145,20 +147,20 @@
   const effective = () => root.dataset.theme || (systemDark.matches ? "dark" : "light");
   function apply(choice) {
     if (choice) root.dataset.theme = choice; else delete root.dataset.theme;
-    for (const player of document.querySelectorAll("midi-realplayer")) {
+    for (const player of document.querySelectorAll("cp-midi-player")) {
       if (choice) player.setAttribute("theme", choice); else player.removeAttribute("theme");
     }
     root.dataset.effectiveTheme = effective();
     toggle.setAttribute("aria-label", `Switch to ${effective() === "dark" ? "light" : "dark"} theme`);
   }
   let saved = null;
-  try { saved = localStorage.getItem("midi-realplayer-demo-theme"); } catch {}
+  try { saved = localStorage.getItem("cp-midi-player-demo-theme"); } catch {}
   apply(saved === "light" || saved === "dark" ? saved : null);
   systemDark.addEventListener("change", () => apply(root.dataset.theme || null));
   toggle.addEventListener("click", () => {
     const next = effective() === "dark" ? "light" : "dark";
     apply(next);
-    try { localStorage.setItem("midi-realplayer-demo-theme", next); } catch {}
+    try { localStorage.setItem("cp-midi-player-demo-theme", next); } catch {}
   });
 </script>
 </body>

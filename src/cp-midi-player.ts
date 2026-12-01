@@ -1,14 +1,14 @@
 import playerStyles from "./player.css";
 import { downloadBuffer, type DownloadProgress } from "./download";
 import {
-  createMidiRealPlayer,
+  createCpMidiPlayer,
   type AudioExportWriter,
   type AudioTrackSource,
-  type MidiRealPlayer,
+  type CpMidiPlayer,
   type SoundFontSource
 } from "./player";
 
-export type { AudioTrackSource, MidiRealPlayer, SoundFontSource } from "./player";
+export type { AudioTrackSource, CpMidiPlayer, SoundFontSource } from "./player";
 
 export type MountOptions = {
   /** MIDI file URL or bytes. */
@@ -46,7 +46,7 @@ const webStyles = `
   display: block;
   width: auto;
   /* Fits the track list unless the page sets a height; see fitHeightToTracks. */
-  height: var(--midi-realplayer-fit-height, 32rem);
+  height: var(--cp-midi-player-fit-height, 32rem);
   --light-surface-base: oklch(99% 0.002 255);
   --light-surface-raised: oklch(96.4% 0.004 255);
   --light-surface-control: oklch(100% 0 0);
@@ -86,7 +86,7 @@ const webStyles = `
 `;
 
 let defaultAssetBase = "";
-const players = new Set<MidiRealPlayer>();
+const players = new Set<CpMidiPlayer>();
 const soundBanks = new Map<string, Promise<ArrayBuffer>>();
 const soundBankUsers = new Map<string, number>();
 const soundBankProgress = new Map<string, {
@@ -114,7 +114,7 @@ export function setDefaultAssetBase(base: string): void {
 }
 
 /** Render a player into target's shadow root. Call destroy() on the result to remove it. */
-export function mount(target: HTMLElement, options: MountOptions): MidiRealPlayer {
+export function mount(target: HTMLElement, options: MountOptions): CpMidiPlayer {
   const assetBase = ensureTrailingSlash(options.assetBase ?? defaultAssetBase);
   const asset = (name: string) => new URL(name, assetBase || document.baseURI).href;
   const defaultSoundFont: SoundFontSource = {
@@ -163,7 +163,7 @@ export function mount(target: HTMLElement, options: MountOptions): MidiRealPlaye
   const fileInput = shadow.querySelector<HTMLInputElement>("#soundfont-file")!;
   let customSoundFontUrl: string | undefined;
 
-  const player: MidiRealPlayer = createMidiRealPlayer({
+  const player: CpMidiPlayer = createCpMidiPlayer({
     app,
     keyboardTarget: target,
     pointerTarget: document,
@@ -258,7 +258,7 @@ function fitHeightToTracks(target: HTMLElement, trackCount: number): void {
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const content = 48 + Math.max(1, trackCount) * 88 + 56;
   const height = Math.min(44 * rem, Math.max(14 * rem, content));
-  target.style.setProperty("--midi-realplayer-fit-height", `${height}px`);
+  target.style.setProperty("--cp-midi-player-fit-height", `${height}px`);
 }
 
 async function beginDownload(suggestedName: string): Promise<AudioExportWriter> {
@@ -340,7 +340,7 @@ function readStorage(key: string | undefined): unknown {
     return undefined;
   }
   try {
-    const value = localStorage.getItem(`midi-realplayer:${key}`);
+    const value = localStorage.getItem(`cp-midi-player:${key}`);
     return value ? JSON.parse(value) : undefined;
   } catch {
     return undefined;
@@ -352,7 +352,7 @@ function writeStorage(key: string | undefined, state: unknown): void {
     return;
   }
   try {
-    localStorage.setItem(`midi-realplayer:${key}`, JSON.stringify(state));
+    localStorage.setItem(`cp-midi-player:${key}`, JSON.stringify(state));
   } catch {
     // Storage can be unavailable (private mode, sandboxed frames); state then lasts one visit.
   }
@@ -386,24 +386,24 @@ const OBSERVED = [
 ] as const;
 
 /**
- * <midi-realplayer src="song.mid" audio="song.mp3"></midi-realplayer>
+ * <cp-midi-player src="song.mid" audio="song.mp3"></cp-midi-player>
  *
  * Stems go in child elements, each becoming a mixer row that plays in step with the MIDI:
- * <midi-realplayer src="song.mid">
- *   <midi-realplayer-audio src="vocals.mp3" label="Vocals"></midi-realplayer-audio>
- * </midi-realplayer>
+ * <cp-midi-player src="song.mid">
+ *   <cp-midi-player-audio src="vocals.mp3" label="Vocals"></cp-midi-player-audio>
+ * </cp-midi-player>
  *
  * Emits bubbling "play" and "pause" events; exposes play(), pause(), stop(), seek(), currentTime.
  */
-export class MidiRealPlayerElement extends HTMLElement {
+export class CpMidiPlayerElement extends HTMLElement {
   static observedAttributes = [...OBSERVED, "audio", "audio-label", "audio-offset"];
-  #player: MidiRealPlayer | undefined;
+  #player: CpMidiPlayer | undefined;
   #scheduled = false;
   #childObserver: MutationObserver | undefined;
   /** False until the first mount, so upgrade-time attribute callbacks do not mount twice. */
   #initialized = false;
 
-  get player(): MidiRealPlayer | undefined {
+  get player(): CpMidiPlayer | undefined {
     return this.#player;
   }
   get currentTime(): number {
@@ -523,7 +523,7 @@ export class MidiRealPlayerElement extends HTMLElement {
         offset: parseOffset(this.getAttribute("audio-offset"))
       });
     }
-    for (const child of this.querySelectorAll("midi-realplayer-audio")) {
+    for (const child of this.querySelectorAll("cp-midi-player-audio")) {
       const src = child.getAttribute("src");
       if (src) {
         tracks.push({
@@ -544,8 +544,8 @@ function parseOffset(value: string | null): number {
   return value !== null && Number.isFinite(seconds) ? seconds : 0;
 }
 
-export function defineElement(tagName = "midi-realplayer"): void {
+export function defineElement(tagName = "cp-midi-player"): void {
   if (!customElements.get(tagName)) {
-    customElements.define(tagName, class extends MidiRealPlayerElement {});
+    customElements.define(tagName, class extends CpMidiPlayerElement {});
   }
 }

@@ -1,6 +1,23 @@
 # Changelog
 
-## 0.1.4
+## 0.1.0
+
+First release as `cp-midi-player`, forked from
+[midi-realplayer](https://github.com/vaclisinc/midi-realplayer) 0.1.4 by Song-Ze Yu.
+
+- Rename the package to `cp-midi-player` and the custom elements to
+  `<cp-midi-player>` and `<cp-midi-player-audio>`.
+- Rename the exported `MidiRealPlayer`, `MidiRealPlayerElement` and the IIFE
+  global to `CpMidiPlayer`, `CpMidiPlayerElement` and `CpMidiPlayer`; build
+  output is now `dist/cp-midi-player.js` and `dist/cp-midi-player.iife.js`.
+- Saved player state (`persist-key`) now uses the `cp-midi-player:` prefix in
+  `localStorage`, and the fit-height CSS variable is `--cp-midi-player-fit-height`.
+
+## midi-realplayer history
+
+The entries below are from the upstream project and use its names.
+
+### 0.1.4
 
 - Preload SoundFonts by default. Use `no-preload` on the custom element or
   `preloadSoundFont: false` with `mount()` to defer loading until first play.
@@ -14,7 +31,7 @@
   views.
 - Hide the track index on short track rows instead of overlapping the name.
 
-## 0.1.3
+### 0.1.3
 
 - Retain the three most recently used idle audio engines without a timeout,
   releasing the oldest when another becomes idle. Active engines are kept.
@@ -27,14 +44,14 @@
 
 - Add a 100-player demo stress test with live AudioContext counts and teardown controls.
 
-## 0.1.2
+### 0.1.2
 
 - Refresh the MIDI instrument artwork with a modern studio illustration set.
 - Place audio recordings next to their MIDI parts with `before-midi-track`
   (or `beforeMidiTrack` in `mount()`), using 1-based MIDI track numbers.
 - The demo pairs each stem with its MIDI track and uses piano for the single-track example.
 
-## 0.1.1
+### 0.1.1
 
 - Match Roll, Tracks and Fit typography, including weight and capitalization.
 - Fit all arrangement tracks into the viewport by default, down to 52 px per
@@ -58,7 +75,7 @@
 - The track list and canvas stop at their ends instead of rubber-banding or
   scrolling the page.
 
-## 0.1.0
+### 0.1.0
 
 First release as a standalone web package, split from the
 [MIDI RealPlayer VS Code extension](https://github.com/vaclisinc/midi-realplayer-vscode).

@@ -37,7 +37,7 @@ try {
     source.buffer.slice(source.byteOffset, source.byteOffset + source.byteLength)
   );
   await bank.setSampleFormat({ format: "compressed", compressionFunction: encodeVorbis });
-  const sf3 = bank.writeSF2({ software: "midi-realplayer make-sf3" });
+  const sf3 = bank.writeSF2({ software: "cp-midi-player make-sf3" });
   await writeFile(output, new Uint8Array(sf3));
   console.log(`${count} samples, ${(source.byteLength / 1e6).toFixed(1)} MB -> ${(sf3.byteLength / 1e6).toFixed(1)} MB`);
 } finally {

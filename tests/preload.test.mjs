@@ -3,12 +3,12 @@ import test from "node:test";
 import { build } from "esbuild";
 
 const bundle = await build({
-  entryPoints: ["src/midi-realplayer.ts"], bundle: true, write: false,
+  entryPoints: ["src/cp-midi-player.ts"], bundle: true, write: false,
   format: "esm", platform: "node", loader: { ".css": "text" },
   plugins: [{ name: "capture-player-config", setup(b) {
     b.onResolve({ filter: /^\.\/player$/ }, () => ({ path: "player", namespace: "fake" }));
     b.onLoad({ filter: /.*/, namespace: "fake" }, () => ({ contents: `
-      export function createMidiRealPlayer(config) {
+      export function createCpMidiPlayer(config) {
         globalThis.testConfigs.push(config);
         return { ready: Promise.resolve(), trackCount: 1, destroy() {}, redraw() {} };
       }
@@ -46,19 +46,19 @@ test("mount and custom elements preload by default, with explicit opt-outs", asy
       else delete globalThis[key];
     }
   });
-  const { mount, MidiRealPlayerElement } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`);
+  const { mount, CpMidiPlayerElement } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`);
   for (const [options, expected] of [[{}, true], [{ preloadSoundFont: false }, false], [{ preloadSoundFont: true }, true]]) {
     mounted.push(mount(new Element(), { src: "song.mid", ...options }));
     assert.equal(configs.at(-1).preloadSoundFont, expected);
   }
   for (const [attributes, expected] of [[[], true], [["preload"], true], [["no-preload"], false], [["preload", "no-preload"], false]]) {
-    const element = new MidiRealPlayerElement();
+    const element = new CpMidiPlayerElement();
     element.setAttribute("src", "song.mid");
     for (const name of attributes) element.setAttribute(name, "");
     element.connectedCallback();
     mounted.push(element.player);
     assert.equal(configs.at(-1).preloadSoundFont, expected);
   }
-  assert.ok(MidiRealPlayerElement.observedAttributes.includes("no-preload"));
+  assert.ok(CpMidiPlayerElement.observedAttributes.includes("no-preload"));
   await Promise.resolve();
 });

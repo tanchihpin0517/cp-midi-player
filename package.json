@@ -1,17 +1,17 @@
 {
-  "name": "midi-realplayer",
-  "version": "0.1.4",
-  "description": "Drop-in multi-track MIDI player for web pages: a <midi-realplayer> custom element with track and piano-roll views, mute/solo mixer, SoundFont playback, and audio stems in sync.",
+  "name": "cp-midi-player",
+  "version": "0.1.0",
+  "description": "Drop-in multi-track MIDI player for web pages: a <cp-midi-player> custom element with track and piano-roll views, mute/solo mixer, SoundFont playback, and audio stems in sync.",
   "license": "MIT",
   "type": "module",
-  "main": "./dist/midi-realplayer.js",
-  "module": "./dist/midi-realplayer.js",
+  "main": "./dist/cp-midi-player.js",
+  "module": "./dist/cp-midi-player.js",
   "exports": {
     ".": {
       "types": "./dist/types/esm.d.ts",
-      "default": "./dist/midi-realplayer.js"
+      "default": "./dist/cp-midi-player.js"
     },
-    "./iife": "./dist/midi-realplayer.iife.js",
+    "./iife": "./dist/cp-midi-player.iife.js",
     "./dist/*": "./dist/*",
     "./package.json": "./package.json"
   },
@@ -47,16 +47,19 @@
     "typescript": "^5.8.3"
   },
   "types": "./dist/types/esm.d.ts",
-  "jsdelivr": "./dist/midi-realplayer.js",
-  "unpkg": "./dist/midi-realplayer.js",
+  "jsdelivr": "./dist/cp-midi-player.js",
+  "unpkg": "./dist/cp-midi-player.js",
   "sideEffects": true,
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/vaclisinc/midi-realplayer.git"
+    "url": "git+https://github.com/tanchihpin0517/cp-midi-player.git"
   },
-  "homepage": "https://vaclisinc.github.io/midi-realplayer/",
+  "homepage": "https://tanchihpin0517.github.io/cp-midi-player/",
   "bugs": {
-    "url": "https://github.com/vaclisinc/midi-realplayer/issues"
+    "url": "https://github.com/tanchihpin0517/cp-midi-player/issues"
   },
-  "author": "Song-Ze (Jimmy) Yu"
+  "author": "Chih-Pin Tan",
+  "contributors": [
+    "Song-Ze (Jimmy) Yu"
+  ]
 }

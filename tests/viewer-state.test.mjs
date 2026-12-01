@@ -129,3 +129,10 @@ test("automatic track height survives saving other viewer controls", () => {
     arrangementTrackHeight: 120
   }).arrangementTrackHeightManual, undefined);
 });
+
+test("viewer state keeps a collapsed track rail and ignores anything else", () => {
+  assert.equal(normalizeViewerState({ trackRailCollapsed: true }).trackRailCollapsed, true);
+  assert.equal(normalizeViewerState({ trackRailCollapsed: false }).trackRailCollapsed, false);
+  assert.equal(normalizeViewerState({ trackRailCollapsed: "yes" }).trackRailCollapsed, undefined);
+  assert.equal(normalizeViewerState({}).trackRailCollapsed, undefined);
+});

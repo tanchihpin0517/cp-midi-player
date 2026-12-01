@@ -11,11 +11,22 @@
 - Icons for all 16 General MIDI families replace the photo artwork, and the
   `gm-instrument-families.png` sprite is no longer shipped.
 - Refresh the instrument family and recording colors.
-- The Tracks/Roll switch sits in the rail's heading; zoom and height stay on the
-  ruler, which is now as tall as the heading in both views. The playhead uses
-  the accent color and hangs from a tab on the ruler.
-- Narrow players give the view tools their own row and stack each track's
-  controls in three lines; labels no longer shrink below 11 px on phones.
+- The Tracks/Roll switch sits in the rail's heading, and zoom and track height
+  sit at the right end of the transport, so nothing covers the ruler. The ruler
+  is as tall as the heading in both views. The playhead uses the accent color
+  and hangs from a tab on the ruler.
+- Export WAV is an icon button; its label stays for screen readers and the
+  tooltip.
+- Export WAV sits at the right end of the transport, after the view controls.
+- The track rail collapses to a column of instrument tiles with the button at
+  the left of its heading; the view switch is hidden while it is collapsed. A
+  player with `persist-key` remembers the choice.
+- Add `track-rail` (`trackRail` in `mount()`): `open`, `collapsed` (visitors can
+  still open it) or `hidden`, which leaves out the rail and its view switch.
+- Narrow players split the transport into two lines (playback, then the
+  position slider, view size and export), fill the rail's heading with the view
+  switch and stack each track's controls in three lines; labels no longer
+  shrink below 11 px on phones.
 - The transport has rounded buttons, a Follow toggle with a status dot, and a
   position slider filled up to the playhead.
 

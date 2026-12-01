@@ -20,6 +20,7 @@ export type PersistedViewerState = {
   arrangementTrackHeight: number;
   arrangementTrackHeightManual: boolean;
   pianoRollRowHeight: number;
+  trackRailCollapsed: boolean;
   tracks: Record<string, PersistedTrackState>;
 };
 
@@ -96,6 +97,10 @@ export function normalizeViewerState(
       24,
       DEFAULT_PIANO_ROLL_ROW_HEIGHT
     ),
+    trackRailCollapsed:
+      typeof candidate.trackRailCollapsed === "boolean"
+        ? candidate.trackRailCollapsed
+        : undefined,
     tracks
   };
 }

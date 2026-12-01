@@ -5,10 +5,11 @@ import {
   type AudioExportWriter,
   type AudioTrackSource,
   type CpMidiPlayer,
-  type SoundFontSource
+  type SoundFontSource,
+  type TrackRailMode
 } from "./player";
 
-export type { AudioTrackSource, CpMidiPlayer, SoundFontSource } from "./player";
+export type { AudioTrackSource, CpMidiPlayer, SoundFontSource, TrackRailMode } from "./player";
 
 export type MountOptions = {
   /** MIDI file URL or bytes. */
@@ -37,6 +38,12 @@ export type MountOptions = {
   soundFontMenu?: boolean;
   /** Initial view: "arrangement" (tracks, the default) or "piano-roll". */
   viewMode?: "piano-roll" | "arrangement";
+  /**
+   * The track list beside the notes: "open" (the default) or "collapsed" to its
+   * instrument icons, which visitors can toggle; "hidden" leaves it out entirely,
+   * along with the Tracks/Roll switch.
+   */
+  trackRail?: TrackRailMode;
   /** Recordings (mix, stems) that play in step with the MIDI as extra mixer rows. */
   audioTracks?: readonly AudioTrackSource[];
 };
@@ -211,6 +218,7 @@ export function mount(target: HTMLElement, options: MountOptions): CpMidiPlayer 
     preloadSoundFont: options.preloadSoundFont ?? true,
     viewerState: options.viewMode ? { viewMode: options.viewMode } : undefined,
     defaultViewMode: "arrangement",
+    trackRail: options.trackRail,
     audioTracks: options.audioTracks?.map((track) => ({
       ...track,
       url: new URL(track.url, document.baseURI).href
@@ -414,6 +422,7 @@ const OBSERVED = [
   "file-name",
   "persist-key",
   "view-mode",
+  "track-rail",
   "preload",
   "no-preload",
   "no-export",
@@ -534,6 +543,7 @@ export class CpMidiPlayerElement extends HTMLElement {
       return;
     }
     const viewMode = this.getAttribute("view-mode");
+    const trackRail = this.getAttribute("track-rail");
     this.#player = mount(this, {
       src,
       fileName: this.getAttribute("file-name") ?? undefined,
@@ -541,6 +551,10 @@ export class CpMidiPlayerElement extends HTMLElement {
       persistKey: this.getAttribute("persist-key") ?? undefined,
       viewMode:
         viewMode === "arrangement" || viewMode === "piano-roll" ? viewMode : undefined,
+      trackRail:
+        trackRail === "open" || trackRail === "collapsed" || trackRail === "hidden"
+          ? trackRail
+          : undefined,
       preloadSoundFont: !this.hasAttribute("no-preload"),
       wavExport: !this.hasAttribute("no-export"),
       soundFontMenu: this.hasAttribute("soundfont-menu"),

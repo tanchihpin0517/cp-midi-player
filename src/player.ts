@@ -140,9 +140,16 @@ export type PlayerConfig = {
   viewerState?: unknown;
   /** View used when neither viewerState nor saved state names one. */
   defaultViewMode?: ViewerMode;
+  /**
+   * The track rail: "open" (default) or "collapsed" to its instrument icons, which
+   * a visitor can toggle and saved state remembers; "hidden" removes it and its toggle.
+   */
+  trackRail?: TrackRailMode;
   audioTracks?: readonly AudioTrackSource[];
   host: PlayerHost;
 };
+
+export type TrackRailMode = "open" | "collapsed" | "hidden";
 
 export type CpMidiPlayer = {
   readonly duration: number;
@@ -248,6 +255,10 @@ let arrangementTrackHeightManual = savedViewerState.arrangementTrackHeightManual
     savedViewerState.arrangementTrackHeight !== DEFAULT_ARRANGEMENT_TRACK_HEIGHT);
 let pianoRollRowHeight =
   savedViewerState.pianoRollRowHeight ?? DEFAULT_PIANO_ROLL_ROW_HEIGHT;
+// The visitor's remembered choice wins over the page's starting state.
+let trackRailCollapsed =
+  localViewerState.trackRailCollapsed ?? config.trackRail === "collapsed";
+const trackRailHidden = config.trackRail === "hidden";
 let exportingAudio = false;
 let destroyed = false;
 let engineGeneration = 0;
@@ -326,6 +337,7 @@ let statusToast: HTMLElement;
 let pianoRollModeButton: HTMLButtonElement;
 let arrangementModeButton: HTMLButtonElement;
 let verticalScaleControl: HTMLLabelElement;
+let trackRailToggle: HTMLButtonElement;
 let viewHeightSlider: HTMLInputElement;
 let exportButton: HTMLButtonElement;
 
@@ -425,8 +437,17 @@ function renderApplication(): void {
     <main class="app-shell">
       <aside class="track-rail" aria-label="MIDI tracks">
         <header class="section-heading">
+          <button class="rail-toggle" id="track-rail-toggle" type="button" aria-controls="track-list">
+            <svg class="view-tools-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M7.75 4 3.75 8l4 4M12.25 4l-4 4 4 4"/>
+            </svg>
+          </button>
           <h1>Tracks</h1>
           <span class="track-count">${tracks.length + audioTracks.length}</span>
+          <div class="view-mode-switch" role="group" aria-label="MIDI view mode">
+            <button id="view-arrangement" class="view-mode-button" type="button" aria-pressed="${viewMode === "arrangement"}" title="Track arrangement view">Tracks</button>
+            <button id="view-piano-roll" class="view-mode-button" type="button" aria-pressed="${viewMode === "piano-roll"}" title="Piano roll view">Roll</button>
+          </div>
         </header>
         <div class="track-list" id="track-list"></div>
       </aside>
@@ -435,29 +456,6 @@ function renderApplication(): void {
           <canvas id="piano-roll" tabindex="0" aria-label="Multi-track MIDI piano roll. Click a note to restart it, or click empty space to seek."></canvas>
         </div>
       </section>
-      <div class="view-tools" role="group" aria-label="MIDI view controls">
-        <div class="view-mode-switch" role="group" aria-label="MIDI view mode">
-          <button id="view-arrangement" class="view-mode-button" type="button" aria-pressed="${viewMode === "arrangement"}" title="Track arrangement view">Tracks</button>
-          <button id="view-piano-roll" class="view-mode-button" type="button" aria-pressed="${viewMode === "piano-roll"}" title="Piano roll view">Roll</button>
-        </div>
-        <div class="view-zoom">
-          <label class="track-height-control" id="view-height-control" title="Vertical scale">
-            <svg class="view-tools-icon" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M8 2.5v11M5.5 5 8 2.5 10.5 5M5.5 11 8 13.5l2.5-2.5"/>
-            </svg>
-            <input class="range-input" id="view-height" type="range" min="6" max="24" step="1" value="${pianoRollRowHeight}" aria-label="Piano roll row height">
-          </label>
-          <div class="zoom-buttons" role="group" aria-label="Zoom">
-            <button id="zoom-out" type="button" aria-label="Zoom out">
-              <svg class="view-tools-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg>
-            </button>
-            <button id="fit-view" type="button" aria-label="Fit full MIDI">Fit</button>
-            <button id="zoom-in" type="button" aria-label="Zoom in">
-              <svg class="view-tools-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9"/></svg>
-            </button>
-          </div>
-        </div>
-      </div>
       <footer class="transport" aria-label="MIDI transport">
         <div class="transport-cluster">
           <div class="transport-buttons">
@@ -492,11 +490,11 @@ function renderApplication(): void {
           <span class="position-readout" id="position-readout">1.1.000</span>
         </div>
         <input class="scrubber range-input" id="scrubber" type="range" min="0" max="${midiDocument.duration}" value="0" step="0.001" aria-label="Playback position">
-        <button class="export-button" id="export-audio" type="button" title="Export the audible tracks and current volumes as WAV">
+        <button class="export-button" id="export-audio" type="button" title="Export WAV: the audible tracks at their current volumes">
           <svg class="transport-icon" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M8 2.5v7M5.25 7.25 8 10l2.75-2.75M3 12.5h10"/>
           </svg>
-          <span>Export WAV</span>
+          <span class="visually-hidden">Export WAV</span>
         </button>
         <button class="soundfont-button" id="soundfont-button" type="button" data-state="missing" aria-haspopup="menu" aria-expanded="false">
           <span class="soundfont-dot" aria-hidden="true"></span>
@@ -509,6 +507,23 @@ function renderApplication(): void {
             <path d="m2.5 4.25 3.5 3.5 3.5-3.5"/>
           </svg>
         </button>
+        <div class="view-zoom" role="group" aria-label="View size">
+          <label class="track-height-control" id="view-height-control" title="Vertical scale">
+            <svg class="view-tools-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 2.5v11M5.5 5 8 2.5 10.5 5M5.5 11 8 13.5l2.5-2.5"/>
+            </svg>
+            <input class="range-input" id="view-height" type="range" min="6" max="24" step="1" value="${pianoRollRowHeight}" aria-label="Piano roll row height">
+          </label>
+          <div class="zoom-buttons" role="group" aria-label="Zoom">
+            <button id="zoom-out" type="button" aria-label="Zoom out">
+              <svg class="view-tools-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg>
+            </button>
+            <button id="fit-view" type="button" aria-label="Fit full MIDI">Fit</button>
+            <button id="zoom-in" type="button" aria-label="Zoom in">
+              <svg class="view-tools-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9"/></svg>
+            </button>
+          </div>
+        </div>
         <div class="soundfont-menu" id="soundfont-menu" role="menu" aria-label="Choose SoundFont" hidden>
           <button class="soundfont-option" id="soundfont-default" type="button" role="menuitemradio" aria-checked="${!soundFontIsCustom}">
             <span>Default</span>
@@ -541,6 +556,7 @@ function renderApplication(): void {
   pianoRollModeButton = requireElement("#view-piano-roll");
   arrangementModeButton = requireElement("#view-arrangement");
   verticalScaleControl = requireElement("#view-height-control");
+  trackRailToggle = requireElement("#track-rail-toggle");
   viewHeightSlider = requireElement("#view-height");
   exportButton = requireElement("#export-audio");
   exportButton.hidden = !host.beginAudioExport;
@@ -552,6 +568,7 @@ function renderApplication(): void {
     requireElement<HTMLElement>(".transport").dataset.soundfontMenu = "off";
   }
   updateViewMode();
+  updateTrackRail();
   renderTrackList();
 }
 
@@ -570,6 +587,11 @@ function bindApplication(): void {
   requireElement<HTMLButtonElement>("#stop").addEventListener("click", stop);
   playButton.addEventListener("click", () => void togglePlayback());
   followPlayheadButton.addEventListener("click", toggleFollowPlayhead);
+  trackRailToggle.addEventListener("click", () => {
+    trackRailCollapsed = !trackRailCollapsed;
+    updateTrackRail();
+    persistWebviewState();
+  });
   scrubber.addEventListener("input", () => {
     syncRangeFill(scrubber);
     const targetTime = Number(scrubber.value);
@@ -825,7 +847,7 @@ function renderTrackList(): void {
           data-muted="${!track.enabled}"
           data-solo="${track.solo}"
         >
-          <span class="track-tile">${getInstrumentIconSvg(
+          <span class="track-tile" title="${escapeHtml(track.name)}">${getInstrumentIconSvg(
             getInstrumentThumbnailIndex(displayFamily, track.isDrums)
           )}</span>
           <span class="track-name" title="${escapeHtml(track.name)}">${escapeHtml(track.name)}</span>
@@ -1867,9 +1889,23 @@ function persistWebviewState(): void {
     arrangementTrackHeight,
     arrangementTrackHeightManual,
     pianoRollRowHeight,
+    trackRailCollapsed,
     tracks: collectViewerTrackState(tracks)
   } satisfies PersistedViewerState;
   host.saveState?.(state);
+}
+
+/** The rail collapses to its column of instrument tiles; the canvas takes the rest. */
+function updateTrackRail(): void {
+  const label = trackRailCollapsed ? "Expand track list" : "Collapse track list";
+  app.querySelector<HTMLElement>(".app-shell")?.setAttribute(
+    "data-track-rail",
+    trackRailHidden ? "hidden" : trackRailCollapsed ? "collapsed" : "open"
+  );
+  trackRailToggle.hidden = trackRailHidden;
+  trackRailToggle.setAttribute("aria-expanded", String(!trackRailCollapsed));
+  trackRailToggle.setAttribute("aria-label", label);
+  trackRailToggle.title = label;
 }
 
 function setViewMode(nextMode: ViewerMode): void {
@@ -2647,7 +2683,7 @@ function renderAudioTrackRow(
       data-muted="${!track.enabled}"
       data-solo="${track.solo}"
     >
-      <span class="track-tile">
+      <span class="track-tile" title="${escapeHtml(track.label)}">
         <canvas class="track-audio-art" data-audio-art="${escapeHtml(track.id)}" aria-hidden="true"></canvas>
       </span>
       <span class="track-name" title="${escapeHtml(track.label)}">${escapeHtml(track.label)}</span>

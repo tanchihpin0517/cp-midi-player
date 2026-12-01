@@ -62,3 +62,50 @@ test("mount and custom elements preload by default, with explicit opt-outs", asy
   assert.ok(CpMidiPlayerElement.observedAttributes.includes("no-preload"));
   await Promise.resolve();
 });
+
+test("the track rail setting reaches the player from mount and the attribute", async (t) => {
+  class Element {
+    attributes = new Map(); style = { setProperty() {} }; isConnected = true;
+    getAttribute(key) { return this.attributes.get(key) ?? null; }
+    hasAttribute(key) { return this.attributes.has(key); }
+    setAttribute(key, value) { this.attributes.set(key, value); }
+    querySelector() { return new Element(); }
+    querySelectorAll() { return []; }
+    attachShadow() { return this.shadowRoot = new Element(); }
+    addEventListener() {}
+  }
+  const configs = [];
+  const globals = {
+    testConfigs: configs, HTMLElement: Element,
+    document: { baseURI: "https://example.org/", readyState: "complete",
+      head: { append() {} }, createElement: () => new Element(), documentElement: new Element() },
+    MutationObserver: class { observe() {} disconnect() {} },
+    matchMedia: () => ({ addEventListener() {}, removeEventListener() {} }),
+    getComputedStyle: () => ({ fontSize: "16px" })
+  };
+  const descriptors = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  const mounted = [];
+  t.after(() => {
+    for (const player of mounted) player.destroy();
+    for (const [key, descriptor] of Object.entries(descriptors)) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  });
+  const { mount, CpMidiPlayerElement } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`);
+  for (const mode of [undefined, "open", "collapsed", "hidden"]) {
+    mounted.push(mount(new Element(), { src: "song.mid", trackRail: mode }));
+    assert.equal(configs.at(-1).trackRail, mode);
+  }
+  for (const [value, expected] of [["collapsed", "collapsed"], ["hidden", "hidden"], ["open", "open"], ["sideways", undefined]]) {
+    const element = new CpMidiPlayerElement();
+    element.setAttribute("src", "song.mid");
+    element.setAttribute("track-rail", value);
+    element.connectedCallback();
+    mounted.push(element.player);
+    assert.equal(configs.at(-1).trackRail, expected);
+  }
+  assert.ok(CpMidiPlayerElement.observedAttributes.includes("track-rail"));
+  await Promise.resolve();
+});

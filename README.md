@@ -76,10 +76,11 @@ track. Without it, recordings appear above all MIDI tracks.
 |---|---|
 | `src` | MIDI file URL (required) |
 | `view-mode` | `arrangement` (Tracks, default) or `piano-roll` |
+| `track-rail` | `open` (default); `collapsed` to its instrument icons, which visitors can still open; or `hidden`, which leaves out the track list and the Tracks/Roll switch |
 | `theme` | `light` or `dark`; follows the system setting when omitted |
 | `soundfont` | SF2, SF3 or DLS URL; defaults to GeneralUser GS |
 | `file-name` | name shown in messages and used for the exported WAV |
-| `persist-key` | remember mute, solo, volume and view per visitor in `localStorage` |
+| `persist-key` | remember mute, solo, volume, view and the collapsed track list per visitor in `localStorage` |
 | `no-preload` | defer SoundFont loading until first play; otherwise it preloads by default |
 | `preload` | retained for compatibility; preloading is now the default |
 | `asset-base` | folder holding the player's assets; see [Self-hosting](#self-hosting) |

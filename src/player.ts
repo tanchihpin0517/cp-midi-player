@@ -145,6 +145,8 @@ export type PlayerConfig = {
    * a visitor can toggle and saved state remembers; "hidden" removes it and its toggle.
    */
   trackRail?: TrackRailMode;
+  /** Draw a piano keyboard beside the Roll view's pitch rows. Off by default. */
+  pianoKeys?: boolean;
   audioTracks?: readonly AudioTrackSource[];
   host: PlayerHost;
 };
@@ -259,6 +261,8 @@ let pianoRollRowHeight =
 let trackRailCollapsed =
   localViewerState.trackRailCollapsed ?? config.trackRail === "collapsed";
 const trackRailHidden = config.trackRail === "hidden";
+/** Width of the optional keyboard at the left of the Roll view; 0 without it. */
+const pianoKeyboardWidth = config.pianoKeys ? 48 : 0;
 let exportingAudio = false;
 let destroyed = false;
 let engineGeneration = 0;
@@ -662,7 +666,7 @@ function bindApplication(): void {
 
   canvas.addEventListener("pointerdown", (event) => {
     const bounds = canvas.getBoundingClientRect();
-    const keyboardWidth = viewMode === "piano-roll" ? 48 : 0;
+    const keyboardWidth = viewMode === "piano-roll" ? pianoKeyboardWidth : 0;
     const headerHeight = getCanvasHeaderHeight();
     const ratio = clamp(
       (event.clientX - bounds.left - keyboardWidth) /
@@ -696,7 +700,7 @@ function bindApplication(): void {
       if (event.ctrlKey || event.metaKey) {
         event.preventDefault();
         const bounds = canvas.getBoundingClientRect();
-        const keyboardWidth = viewMode === "piano-roll" ? 48 : 0;
+        const keyboardWidth = viewMode === "piano-roll" ? pianoKeyboardWidth : 0;
         const anchorRatio = clamp(
           (event.clientX - bounds.left - keyboardWidth) /
             Math.max(1, bounds.width - keyboardWidth),
@@ -2086,9 +2090,9 @@ function renderCanvas(): void {
   const text = styles.getPropertyValue("--text").trim();
   const focus = styles.getPropertyValue("--focus").trim();
   const playhead = styles.getPropertyValue("--playhead").trim() || focus;
+  const pitchLabel = styles.getPropertyValue("--text-muted").trim();
   const pianoKeyLight = styles.getPropertyValue("--piano-key-light").trim();
   const pianoKeyDark = styles.getPropertyValue("--piano-key-dark").trim();
-  const pianoKeyBorder = styles.getPropertyValue("--piano-key-border").trim();
   const pianoKeyLabel = styles.getPropertyValue("--piano-key-label").trim();
   // Canvas labels are bar numbers and note names: set them in the numeric font.
   const interfaceFont =
@@ -2117,7 +2121,8 @@ function renderCanvas(): void {
     return;
   }
   const headerHeight = getCanvasHeaderHeight();
-  const keyboardWidth = 48;
+  // Without the optional keyboard the grid runs from the left edge, C labels on it.
+  const keyboardWidth = pianoKeyboardWidth;
   const gridWidth = Math.max(1, width - keyboardWidth);
   const gridHeight = Math.max(1, height - headerHeight);
   const pitchCount = Math.max(1, maxPitch - minPitch + 1);
@@ -2128,40 +2133,44 @@ function renderCanvas(): void {
   context.fillRect(0, 0, width, height);
   context.fillStyle = raised;
   context.fillRect(0, 0, width, headerHeight);
-  context.fillRect(0, headerHeight, keyboardWidth, gridHeight);
 
   for (let pitch = minPitch; pitch <= maxPitch; pitch++) {
     const y = headerHeight + (maxPitch - pitch) * rowHeight;
     const pitchClass = pitch % 12;
     const black = [1, 3, 6, 8, 10].includes(pitchClass);
-    context.fillStyle = pianoKeyLight;
-    context.fillRect(0, y, keyboardWidth, Math.max(1, rowHeight - 0.5));
+    if (keyboardWidth > 0) {
+      context.fillStyle = pianoKeyLight;
+      context.fillRect(0, y, keyboardWidth, Math.max(1, rowHeight - 0.5));
+      if (black) {
+        context.fillStyle = pianoKeyDark;
+        context.fillRect(0, y, keyboardWidth * 0.62, Math.max(1, rowHeight - 0.5));
+      }
+    }
     if (black) {
       context.fillStyle = raised;
       context.fillRect(keyboardWidth, y, gridWidth, rowHeight);
-      context.fillStyle = pianoKeyDark;
-      context.fillRect(0, y, keyboardWidth * 0.62, Math.max(1, rowHeight - 0.5));
     }
     context.strokeStyle = border;
-    context.globalAlpha = 0.24;
+    context.globalAlpha = pitchClass === 0 ? 0.9 : 0.24;
     context.beginPath();
-    context.moveTo(keyboardWidth, y);
-    context.lineTo(width, y);
+    context.moveTo(keyboardWidth, y + (pitchClass === 0 ? rowHeight : 0));
+    context.lineTo(width, y + (pitchClass === 0 ? rowHeight : 0));
     context.stroke();
     context.globalAlpha = 1;
     if (pitchClass === 0 && rowHeight >= 5) {
-      context.fillStyle = pianoKeyLabel;
+      context.fillStyle = keyboardWidth > 0 ? pianoKeyLabel : pitchLabel;
       context.font = `${canvasLabelSize} ${interfaceFont}`;
       context.textBaseline = "middle";
       context.fillText(`C${Math.floor(pitch / 12) - 1}`, 4, y + rowHeight / 2);
     }
   }
-  context.strokeStyle = pianoKeyBorder;
-  context.globalAlpha = 1;
-  context.beginPath();
-  context.moveTo(keyboardWidth - 0.5, headerHeight);
-  context.lineTo(keyboardWidth - 0.5, height);
-  context.stroke();
+  if (keyboardWidth > 0) {
+    context.strokeStyle = border;
+    context.beginPath();
+    context.moveTo(keyboardWidth - 0.5, headerHeight);
+    context.lineTo(keyboardWidth - 0.5, height);
+    context.stroke();
+  }
 
   drawMusicalRuler(context, {
     xOrigin: keyboardWidth,
@@ -2219,8 +2228,6 @@ function renderCanvas(): void {
   context.strokeStyle = border;
   context.globalAlpha = 0.9;
   context.beginPath();
-  context.moveTo(keyboardWidth, 0);
-  context.lineTo(keyboardWidth, height);
   context.moveTo(0, headerHeight);
   context.lineTo(width, headerHeight);
   context.stroke();

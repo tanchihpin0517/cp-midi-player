@@ -31,7 +31,6 @@
   --range-thumb: #e8eaee;
   --piano-key-light: #cdd1d9;
   --piano-key-dark: #2a2e36;
-  --piano-key-border: #3a3f49;
   --piano-key-label: #3a3f49;
   --mute-on: #e9b44c;
   --mute-on-text: #1a1b20;
@@ -301,15 +300,16 @@ select:focus-visible {
 /* ------------------------------------------------------------ Track rows */
 
 /* A row lines up with its lane on the canvas: tile, name and mix buttons on
-   top, instrument and volume below. */
+   top, instrument and volume below. Rows keep the lane height in the Roll view
+   too, so switching views doesn't resize the rail. */
 .track-row {
   --track-rgb: 120, 138, 165;
   --track-color: rgb(var(--track-rgb));
   --track-tint: rgba(var(--track-rgb), 0.14);
   --track-icon: color-mix(in srgb, var(--track-color) 72%, var(--track-ink));
-  --tile-size: 3.25rem;
+  --tile-size: clamp(2rem, calc(var(--arrangement-track-height) - 2.25rem), 3.25rem);
   position: relative;
-  height: 5.5rem;
+  height: var(--arrangement-track-height);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas:
@@ -317,18 +317,12 @@ select:focus-visible {
     "tile meta volume";
   align-content: center;
   column-gap: var(--space-md);
-  row-gap: var(--space-sm);
+  /* Short lanes close the gap between the two lines instead of clipping them. */
+  row-gap: clamp(2px, calc((var(--arrangement-track-height) - 52px) / 4), 0.5rem);
   padding: 0 0.875rem 0 var(--space-lg);
   overflow: hidden;
   border-bottom: 1px solid var(--border);
   container: track-row / size;
-}
-
-.app-shell[data-view-mode="arrangement"] .track-row {
-  --tile-size: clamp(2rem, calc(var(--arrangement-track-height) - 2.25rem), 3.25rem);
-  height: var(--arrangement-track-height);
-  /* Short lanes close the gap between the two lines instead of clipping them. */
-  row-gap: clamp(2px, calc((var(--arrangement-track-height) - 52px) / 4), 0.5rem);
 }
 
 .track-family-piano { --track-rgb: 91, 131, 232; }
@@ -1172,8 +1166,7 @@ select:focus-visible {
     font-size: 0.6875rem;
   }
 
-  .track-row,
-  .app-shell[data-view-mode="arrangement"] .track-row {
+  .track-row {
     --tile-size: 1.5rem;
     grid-template-columns: var(--tile-size) auto minmax(0, 1fr);
     grid-template-areas:

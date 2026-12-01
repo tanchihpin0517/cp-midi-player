@@ -63,7 +63,7 @@ test("mount and custom elements preload by default, with explicit opt-outs", asy
   await Promise.resolve();
 });
 
-test("the track rail setting reaches the player from mount and the attribute", async (t) => {
+test("track rail and piano keyboard settings reach the player from mount and attributes", async (t) => {
   class Element {
     attributes = new Map(); style = { setProperty() {} }; isConnected = true;
     getAttribute(key) { return this.attributes.get(key) ?? null; }
@@ -107,5 +107,20 @@ test("the track rail setting reaches the player from mount and the attribute", a
     assert.equal(configs.at(-1).trackRail, expected);
   }
   assert.ok(CpMidiPlayerElement.observedAttributes.includes("track-rail"));
+
+  // The piano keyboard is opt-in.
+  for (const [options, expected] of [[{}, false], [{ pianoKeys: true }, true], [{ pianoKeys: false }, false]]) {
+    mounted.push(mount(new Element(), { src: "song.mid", ...options }));
+    assert.equal(configs.at(-1).pianoKeys, expected);
+  }
+  for (const [attributes, expected] of [[[], false], [["piano-keys"], true]]) {
+    const element = new CpMidiPlayerElement();
+    element.setAttribute("src", "song.mid");
+    for (const name of attributes) element.setAttribute(name, "");
+    element.connectedCallback();
+    mounted.push(element.player);
+    assert.equal(configs.at(-1).pianoKeys, expected);
+  }
+  assert.ok(CpMidiPlayerElement.observedAttributes.includes("piano-keys"));
   await Promise.resolve();
 });

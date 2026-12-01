@@ -44,6 +44,8 @@ export type MountOptions = {
    * along with the Tracks/Roll switch.
    */
   trackRail?: TrackRailMode;
+  /** Draw a piano keyboard beside the Roll view's pitch rows. Default false. */
+  pianoKeys?: boolean;
   /** Recordings (mix, stems) that play in step with the MIDI as extra mixer rows. */
   audioTracks?: readonly AudioTrackSource[];
 };
@@ -95,7 +97,6 @@ const webStyles = `
   --range-thumb: var(--light-range-thumb);
   --piano-key-light: var(--light-piano-key-light);
   --piano-key-dark: var(--light-piano-key-dark);
-  --piano-key-border: var(--light-border);
   --piano-key-label: var(--light-piano-key-label);
   --mute-on: var(--light-mute-on);
   --mute-on-text: var(--light-mute-on-text);
@@ -123,7 +124,6 @@ const webStyles = `
     --range-thumb: var(--light-range-thumb);
     --piano-key-light: var(--light-piano-key-light);
     --piano-key-dark: var(--light-piano-key-dark);
-    --piano-key-border: var(--light-border);
     --piano-key-label: var(--light-piano-key-label);
     --mute-on: var(--light-mute-on);
     --mute-on-text: var(--light-mute-on-text);
@@ -219,6 +219,7 @@ export function mount(target: HTMLElement, options: MountOptions): CpMidiPlayer 
     viewerState: options.viewMode ? { viewMode: options.viewMode } : undefined,
     defaultViewMode: "arrangement",
     trackRail: options.trackRail,
+    pianoKeys: options.pianoKeys === true,
     audioTracks: options.audioTracks?.map((track) => ({
       ...track,
       url: new URL(track.url, document.baseURI).href
@@ -423,6 +424,7 @@ const OBSERVED = [
   "persist-key",
   "view-mode",
   "track-rail",
+  "piano-keys",
   "preload",
   "no-preload",
   "no-export",
@@ -555,6 +557,7 @@ export class CpMidiPlayerElement extends HTMLElement {
         trackRail === "open" || trackRail === "collapsed" || trackRail === "hidden"
           ? trackRail
           : undefined,
+      pianoKeys: this.hasAttribute("piano-keys"),
       preloadSoundFont: !this.hasAttribute("no-preload"),
       wavExport: !this.hasAttribute("no-export"),
       soundFontMenu: this.hasAttribute("soundfont-menu"),

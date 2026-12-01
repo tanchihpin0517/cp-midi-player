@@ -23,6 +23,11 @@
   player with `persist-key` remembers the choice.
 - Add `track-rail` (`trackRail` in `mount()`): `open`, `collapsed` (visitors can
   still open it) or `hidden`, which leaves out the rail and its view switch.
+- Track rows keep the lane height in the Roll view too, so switching views no
+  longer resizes them.
+- The Roll view no longer draws a piano keyboard unless `piano-keys`
+  (`pianoKeys: true` in `mount()`) asks for it: the grid starts at the left edge
+  and keeps its C labels, octave lines and black-key row shading.
 - Narrow players split the transport into two lines (playback, then the
   position slider, view size and export), fill the rail's heading with the view
   switch and stack each track's controls in three lines; labels no longer

@@ -77,6 +77,7 @@ track. Without it, recordings appear above all MIDI tracks.
 | `src` | MIDI file URL (required) |
 | `view-mode` | `arrangement` (Tracks, default) or `piano-roll` |
 | `track-rail` | `open` (default); `collapsed` to its instrument icons, which visitors can still open; or `hidden`, which leaves out the track list and the Tracks/Roll switch |
+| `piano-keys` | draw a piano keyboard beside the pitch rows in the Roll view; off by default |
 | `theme` | `light` or `dark`; follows the system setting when omitted |
 | `soundfont` | SF2, SF3 or DLS URL; defaults to GeneralUser GS |
 | `file-name` | name shown in messages and used for the exported WAV |

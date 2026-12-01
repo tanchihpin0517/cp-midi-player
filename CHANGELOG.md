@@ -28,6 +28,10 @@
   Right-clicking no longer seeks or opens the browser's menu there.
 - Ctrl/Cmd + Shift + wheel over the note area changes the track height (or the
   pitch row height in the Roll view) in the slider's steps.
+- Add `track-height` (`trackHeight` in `mount()`): the starting track height,
+  52–180 px. A height the visitor picks still wins, and a page's value is not
+  saved as theirs. The player's automatic height follows the height in use, up
+  to 64 rem.
 - Track rows keep the lane height in the Roll view too, so switching views no
   longer resizes them.
 - The Roll view no longer draws a piano keyboard unless `piano-keys`

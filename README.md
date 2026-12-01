@@ -78,6 +78,7 @@ track. Without it, recordings appear above all MIDI tracks.
 | `view-mode` | `arrangement` (Tracks, default) or `piano-roll` |
 | `track-rail` | `open` (default); `collapsed` to its instrument icons, which visitors can still open; or `hidden`, which leaves out the track list and the Tracks/Roll switch |
 | `piano-keys` | draw a piano keyboard beside the pitch rows in the Roll view; off by default |
+| `track-height` | starting height of each track in px (52–180); without it tracks fit the player's height. Visitors can still change it |
 | `theme` | `light` or `dark`; follows the system setting when omitted |
 | `soundfont` | SF2, SF3 or DLS URL; defaults to GeneralUser GS |
 | `file-name` | name shown in messages and used for the exported WAV |
@@ -91,6 +92,8 @@ track. Without it, recordings appear above all MIDI tracks.
 | `no-exclusive` | keep playing when another player on the page starts |
 
 Set the player height with CSS: `cp-midi-player { height: 24rem; }`.
+Without a CSS height the player fits its tracks, up to 44 rem (64 rem when the
+page or the visitor has set a track height).
 
 Players preload their SoundFont when mounted and share the download on the same
 page. Playback still requires a user action. Pass `preloadSoundFont: false` to

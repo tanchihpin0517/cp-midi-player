@@ -63,7 +63,7 @@ test("mount and custom elements preload by default, with explicit opt-outs", asy
   await Promise.resolve();
 });
 
-test("track rail and piano keyboard settings reach the player from mount and attributes", async (t) => {
+test("track rail, piano keyboard and track height settings reach the player", async (t) => {
   class Element {
     attributes = new Map(); style = { setProperty() {} }; isConnected = true;
     getAttribute(key) { return this.attributes.get(key) ?? null; }
@@ -122,5 +122,18 @@ test("track rail and piano keyboard settings reach the player from mount and att
     assert.equal(configs.at(-1).pianoKeys, expected);
   }
   assert.ok(CpMidiPlayerElement.observedAttributes.includes("piano-keys"));
+
+  // A starting track height passes through; values that are not numbers do not.
+  mounted.push(mount(new Element(), { src: "song.mid", trackHeight: 120 }));
+  assert.equal(configs.at(-1).trackHeight, 120);
+  for (const [value, expected] of [["120", 120], ["64.5", 64.5], ["tall", undefined], ["", undefined]]) {
+    const element = new CpMidiPlayerElement();
+    element.setAttribute("src", "song.mid");
+    element.setAttribute("track-height", value);
+    element.connectedCallback();
+    mounted.push(element.player);
+    assert.equal(configs.at(-1).trackHeight, expected);
+  }
+  assert.ok(CpMidiPlayerElement.observedAttributes.includes("track-height"));
   await Promise.resolve();
 });

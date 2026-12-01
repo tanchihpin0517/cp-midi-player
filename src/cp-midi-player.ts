@@ -46,6 +46,11 @@ export type MountOptions = {
   trackRail?: TrackRailMode;
   /** Draw a piano keyboard beside the Roll view's pitch rows. Default false. */
   pianoKeys?: boolean;
+  /**
+   * Starting height of each track in the Tracks view, 52–180 px. Without it tracks
+   * fit the player's height (up to 88 px). Visitors can still change it.
+   */
+  trackHeight?: number;
   /** Recordings (mix, stems) that play in step with the MIDI as extra mixer rows. */
   audioTracks?: readonly AudioTrackSource[];
 };
@@ -220,6 +225,7 @@ export function mount(target: HTMLElement, options: MountOptions): CpMidiPlayer 
     defaultViewMode: "arrangement",
     trackRail: options.trackRail,
     pianoKeys: options.pianoKeys === true,
+    trackHeight: options.trackHeight,
     audioTracks: options.audioTracks?.map((track) => ({
       ...track,
       url: new URL(track.url, document.baseURI).href
@@ -270,7 +276,10 @@ export function mount(target: HTMLElement, options: MountOptions): CpMidiPlayer 
     player.setSoundFont({ url: customSoundFontUrl, label: file.name, custom: true });
   });
 
-  void player.ready.then(() => fitHeightToTracks(target, player.trackCount));
+  // Fit to the height in use: the visitor's saved choice, else the page's track-height.
+  void player.ready.then(() =>
+    fitHeightToTracks(target, player.trackCount, player.trackHeight)
+  );
   players.add(player);
   // The canvas is painted from CSS colors, so repaint it whenever the theme can change:
   // the host's `theme` attribute or the visitor's system setting.
@@ -299,12 +308,31 @@ export function mount(target: HTMLElement, options: MountOptions): CpMidiPlayer 
   return player;
 }
 
-/** Header, one 88 px lane per track and the transport, within 14 to 44 rem. */
-function fitHeightToTracks(target: HTMLElement, trackCount: number): void {
+/**
+ * Header, one lane per track and the transport, within 14 to 44 rem; with a chosen
+ * track height (the page's or the visitor's) up to 64 rem before the lanes scroll.
+ */
+function fitHeightToTracks(
+  target: HTMLElement,
+  trackCount: number,
+  trackHeight?: number
+): void {
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  const content = 48 + Math.max(1, trackCount) * 88 + 64;
-  const height = Math.min(44 * rem, Math.max(14 * rem, content));
+  const lane =
+    trackHeight !== undefined && Number.isFinite(trackHeight)
+      ? Math.min(180, Math.max(52, Math.round(trackHeight)))
+      : 88;
+  const maxHeight = (trackHeight !== undefined ? 64 : 44) * rem;
+  const content = 48 + Math.max(1, trackCount) * lane + 64;
+  const height = Math.min(maxHeight, Math.max(14 * rem, content));
   target.style.setProperty("--cp-midi-player-fit-height", `${height}px`);
+}
+
+/** A track-height attribute in px; anything that is not a number is ignored. */
+function parseTrackHeight(value: string | null): number | undefined {
+  if (value === null || value.trim() === "") return undefined;
+  const height = Number(value);
+  return Number.isFinite(height) ? height : undefined;
 }
 
 async function beginDownload(suggestedName: string): Promise<AudioExportWriter> {
@@ -425,6 +453,7 @@ const OBSERVED = [
   "view-mode",
   "track-rail",
   "piano-keys",
+  "track-height",
   "preload",
   "no-preload",
   "no-export",
@@ -558,6 +587,7 @@ export class CpMidiPlayerElement extends HTMLElement {
           ? trackRail
           : undefined,
       pianoKeys: this.hasAttribute("piano-keys"),
+      trackHeight: parseTrackHeight(this.getAttribute("track-height")),
       preloadSoundFont: !this.hasAttribute("no-preload"),
       wavExport: !this.hasAttribute("no-export"),
       soundFontMenu: this.hasAttribute("soundfont-menu"),

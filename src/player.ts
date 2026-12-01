@@ -147,6 +147,11 @@ export type PlayerConfig = {
   trackRail?: TrackRailMode;
   /** Draw a piano keyboard beside the Roll view's pitch rows. Off by default. */
   pianoKeys?: boolean;
+  /**
+   * Starting track height in the Tracks view, 52–180 px; without it rows fit the
+   * player's height. A height the visitor picks (and saved state keeps) wins.
+   */
+  trackHeight?: number;
   audioTracks?: readonly AudioTrackSource[];
   host: PlayerHost;
 };
@@ -157,6 +162,8 @@ export type CpMidiPlayer = {
   readonly duration: number;
   /** MIDI tracks plus audio tracks, once ready has resolved. */
   readonly trackCount: number;
+  /** The track height the page or the visitor chose, in px; undefined while tracks fit the player. */
+  readonly trackHeight: number | undefined;
   readonly currentTime: number;
   readonly playing: boolean;
   readonly ready: Promise<void>;
@@ -255,6 +262,18 @@ let arrangementTrackHeight =
 let arrangementTrackHeightManual = savedViewerState.arrangementTrackHeightManual ??
   (savedViewerState.arrangementTrackHeight !== undefined &&
     savedViewerState.arrangementTrackHeight !== DEFAULT_ARRANGEMENT_TRACK_HEIGHT);
+// The page's track height applies until the visitor picks one. It is not saved as
+// theirs, so a later change to the page reaches returning visitors too.
+let arrangementTrackHeightFromPage = false;
+if (
+  config.trackHeight !== undefined &&
+  Number.isFinite(config.trackHeight) &&
+  !arrangementTrackHeightManual
+) {
+  arrangementTrackHeight = clamp(Math.round(config.trackHeight), 52, 180);
+  arrangementTrackHeightManual = true;
+  arrangementTrackHeightFromPage = true;
+}
 let pianoRollRowHeight =
   savedViewerState.pianoRollRowHeight ?? DEFAULT_PIANO_ROLL_ROW_HEIGHT;
 // The visitor's remembered choice wins over the page's starting state.
@@ -1889,7 +1908,8 @@ function persistWebviewState(): void {
     followPlayhead,
     viewMode,
     arrangementTrackHeight,
-    arrangementTrackHeightManual,
+    arrangementTrackHeightManual:
+      arrangementTrackHeightManual && !arrangementTrackHeightFromPage,
     pianoRollRowHeight,
     trackRailCollapsed,
     tracks: collectViewerTrackState(tracks)
@@ -2243,6 +2263,7 @@ function renderCanvas(): void {
 function setViewHeight(value: number): void {
   if (viewMode === "arrangement") {
     arrangementTrackHeightManual = true;
+    arrangementTrackHeightFromPage = false;
     arrangementTrackHeight = clamp(value, 52, 180);
   } else {
     pianoRollRowHeight = clamp(value, 6, 24);
@@ -3131,6 +3152,9 @@ return {
   },
   get trackCount() {
     return tracks.length + audioTracks.length;
+  },
+  get trackHeight() {
+    return arrangementTrackHeightManual ? arrangementTrackHeight : undefined;
   },
   get currentTime() {
     return playback.currentTime;

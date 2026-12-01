@@ -565,6 +565,14 @@ select:focus-visible {
   cursor: crosshair;
 }
 
+#piano-roll[data-drag="scrub"] {
+  cursor: ew-resize;
+}
+
+#piano-roll[data-drag="pan"] {
+  cursor: grabbing;
+}
+
 /* ------------------------------------------------------------ View tools */
 
 /* Tracks/Roll sits at the right of the rail's heading. */

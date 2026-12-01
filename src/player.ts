@@ -664,17 +664,21 @@ function bindApplication(): void {
   });
   updateFollowPlayheadButton();
 
+  // Left click seeks and a left drag scrubs; a right drag pans the view.
+  canvas.addEventListener("contextmenu", (event) => event.preventDefault());
   canvas.addEventListener("pointerdown", (event) => {
+    if (event.button === 2 && event.pointerType !== "touch") {
+      event.preventDefault();
+      startCanvasDrag(event, "pan");
+      return;
+    }
+    if (event.button !== 0) {
+      return;
+    }
     const bounds = canvas.getBoundingClientRect();
     const keyboardWidth = viewMode === "piano-roll" ? pianoKeyboardWidth : 0;
     const headerHeight = getCanvasHeaderHeight();
-    const ratio = clamp(
-      (event.clientX - bounds.left - keyboardWidth) /
-        Math.max(1, bounds.width - keyboardWidth),
-      0,
-      1
-    );
-    const clickedTime = viewStart + ratio * (viewEnd - viewStart);
+    const clickedTime = timeAtCanvasX(event.clientX);
     const canvasY = event.clientY - bounds.top;
     const gridHeight = Math.max(1, bounds.height - headerHeight);
     const rowHeight = gridHeight / Math.max(1, maxPitch - minPitch + 1);
@@ -693,7 +697,15 @@ function bindApplication(): void {
       clickedMidi
     );
     seekTo(target.displayTime, target.engineTime);
+    // Touch keeps its native scrolling; mouse and pen can drag the playhead.
+    if (event.pointerType !== "touch") {
+      startCanvasDrag(event, "scrub");
+    }
   });
+  canvas.addEventListener("pointermove", moveCanvasDrag);
+  canvas.addEventListener("pointerup", endCanvasDrag);
+  canvas.addEventListener("pointercancel", endCanvasDrag);
+  canvas.addEventListener("lostpointercapture", endCanvasDrag);
   canvas.addEventListener(
     "wheel",
     (event) => {
@@ -1824,7 +1836,8 @@ function updateFrame(): void {
       sequencer.currentHighResolutionTime,
       midiDocument.duration
     );
-    if (followPlayhead) {
+    // A drag owns the view; following would slide it under the pointer.
+    if (followPlayhead && !canvasDrag) {
       const nextView = followPlaybackView(
         playback.currentTime,
         viewStart,
@@ -2238,6 +2251,107 @@ function renderCanvas(): void {
     ((playback.currentTime - viewStart) / windowDuration) * gridWidth;
   if (playheadX >= keyboardWidth && playheadX <= width) {
     drawPlayhead(context, playheadX, headerHeight, height, playhead);
+  }
+}
+
+type CanvasDrag = {
+  kind: "scrub" | "pan";
+  pointerId: number;
+  startX: number;
+  lastX: number;
+  lastY: number;
+  moved: boolean;
+};
+
+let canvasDrag: CanvasDrag | undefined;
+let canvasDragFrame = 0;
+let pendingScrubTime: number | undefined;
+
+/** The time under a viewport x on the canvas, inside the visible window. */
+function timeAtCanvasX(clientX: number): number {
+  const bounds = canvas.getBoundingClientRect();
+  const keyboardWidth = viewMode === "piano-roll" ? pianoKeyboardWidth : 0;
+  const ratio = clamp(
+    (clientX - bounds.left - keyboardWidth) /
+      Math.max(1, bounds.width - keyboardWidth),
+    0,
+    1
+  );
+  return viewStart + ratio * (viewEnd - viewStart);
+}
+
+function startCanvasDrag(event: PointerEvent, kind: CanvasDrag["kind"]): void {
+  canvasDrag = {
+    kind,
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    lastX: event.clientX,
+    lastY: event.clientY,
+    moved: false
+  };
+  canvas.setPointerCapture(event.pointerId);
+}
+
+function moveCanvasDrag(event: PointerEvent): void {
+  const drag = canvasDrag;
+  if (!drag || event.pointerId !== drag.pointerId) {
+    return;
+  }
+  // A few pixels of wobble on a click is not a drag.
+  if (!drag.moved && Math.abs(event.clientX - drag.startX) < 3 && drag.kind === "scrub") {
+    return;
+  }
+  drag.moved = true;
+  canvas.dataset.drag = drag.kind;
+  if (drag.kind === "scrub") {
+    pendingScrubTime = timeAtCanvasX(event.clientX);
+  } else {
+    const bounds = canvas.getBoundingClientRect();
+    const keyboardWidth = viewMode === "piano-roll" ? pianoKeyboardWidth : 0;
+    const secondsPerPixel =
+      (viewEnd - viewStart) / Math.max(1, bounds.width - keyboardWidth);
+    const nextView = panViewWindow(
+      -(event.clientX - drag.lastX) * secondsPerPixel,
+      viewStart,
+      viewEnd,
+      midiDocument.duration
+    );
+    viewStart = nextView.start;
+    viewEnd = nextView.end;
+    canvasScroll.scrollTop -= event.clientY - drag.lastY;
+  }
+  drag.lastX = event.clientX;
+  drag.lastY = event.clientY;
+  // Pointer events can outpace the display; seek or redraw once per frame.
+  if (!canvasDragFrame) {
+    canvasDragFrame = requestAnimationFrame(flushCanvasDrag);
+  }
+}
+
+function flushCanvasDrag(): void {
+  canvasDragFrame = 0;
+  if (destroyed) return;
+  if (pendingScrubTime !== undefined) {
+    const time = pendingScrubTime;
+    pendingScrubTime = undefined;
+    seekTo(time);
+  } else {
+    renderCanvas();
+  }
+}
+
+function endCanvasDrag(event: PointerEvent): void {
+  if (!canvasDrag || event.pointerId !== canvasDrag.pointerId) {
+    return;
+  }
+  canvasDrag = undefined;
+  delete canvas.dataset.drag;
+  if (canvasDragFrame) {
+    cancelAnimationFrame(canvasDragFrame);
+    flushCanvasDrag();
+  }
+  if (canvas.hasPointerCapture(event.pointerId)) {
+    canvas.releasePointerCapture(event.pointerId);
   }
 }
 

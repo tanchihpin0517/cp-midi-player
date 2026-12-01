@@ -23,6 +23,9 @@
   player with `persist-key` remembers the choice.
 - Add `track-rail` (`trackRail` in `mount()`): `open`, `collapsed` (visitors can
   still open it) or `hidden`, which leaves out the rail and its view switch.
+- In the note area, a left drag moves the playhead with the pointer (mouse and
+  pen; touch keeps scrolling) and a right drag pans through time and tracks.
+  Right-clicking no longer seeks or opens the browser's menu there.
 - Track rows keep the lane height in the Roll view too, so switching views no
   longer resizes them.
 - The Roll view no longer draws a piano keyboard unless `piano-keys`

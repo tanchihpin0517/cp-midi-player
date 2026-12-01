@@ -1,6 +1,6 @@
 {
   "name": "cp-midi-player",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Drop-in multi-track MIDI player for web pages: a <cp-midi-player> custom element with track and piano-roll views, mute/solo mixer, SoundFont playback, and audio stems in sync.",
   "license": "MIT",
   "type": "module",

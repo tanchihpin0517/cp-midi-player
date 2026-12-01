@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Redesign the player: cool neutral grays, 6 px corners, the system UI font for
   text and JetBrains Mono for numbers. Light and dark themes share the layout.

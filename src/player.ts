@@ -617,28 +617,7 @@ function bindApplication(): void {
     setViewMode("arrangement");
   });
   viewHeightSlider.addEventListener("input", () => {
-    syncRangeFill(viewHeightSlider);
-    if (viewMode === "arrangement") {
-      arrangementTrackHeightManual = true;
-      arrangementTrackHeight = clamp(
-        Number(viewHeightSlider.value),
-        52,
-        180
-      );
-    } else {
-      pianoRollRowHeight = clamp(
-        Number(viewHeightSlider.value),
-        6,
-        24
-      );
-    }
-    app.style.setProperty(
-      "--arrangement-track-height",
-      `${arrangementTrackHeight}px`
-    );
-    updateCanvasSize();
-    renderCanvas();
-    persistWebviewState();
+    setViewHeight(Number(viewHeightSlider.value));
   });
   exportButton.addEventListener("click", requestAudioExport);
   defaultSoundFontOption.addEventListener("click", () => {
@@ -709,6 +688,12 @@ function bindApplication(): void {
   canvas.addEventListener(
     "wheel",
     (event) => {
+      // Ctrl/Cmd + Shift scales the track (or pitch row) height, like the slider.
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey) {
+        event.preventDefault();
+        scaleViewHeightByWheel(event);
+        return;
+      }
       if (event.ctrlKey || event.metaKey) {
         event.preventDefault();
         const bounds = canvas.getBoundingClientRect();
@@ -2251,6 +2236,55 @@ function renderCanvas(): void {
     ((playback.currentTime - viewStart) / windowDuration) * gridWidth;
   if (playheadX >= keyboardWidth && playheadX <= width) {
     drawPlayhead(context, playheadX, headerHeight, height, playhead);
+  }
+}
+
+/** Track height in Tracks, pitch row height in Roll: what the ↕ slider sets. */
+function setViewHeight(value: number): void {
+  if (viewMode === "arrangement") {
+    arrangementTrackHeightManual = true;
+    arrangementTrackHeight = clamp(value, 52, 180);
+  } else {
+    pianoRollRowHeight = clamp(value, 6, 24);
+  }
+  app.style.setProperty(
+    "--arrangement-track-height",
+    `${arrangementTrackHeight}px`
+  );
+  viewHeightSlider.value = String(
+    viewMode === "arrangement" ? arrangementTrackHeight : pianoRollRowHeight
+  );
+  syncRangeFill(viewHeightSlider);
+  updateCanvasSize();
+  renderCanvas();
+  persistWebviewState();
+}
+
+let viewHeightWheelRemainder = 0;
+
+/**
+ * Wheel steps match the slider's (4 px per track, 1 px per pitch row); scrolling
+ * up makes rows taller, like zooming in. Small trackpad deltas add up to a step.
+ */
+function scaleViewHeightByWheel(event: WheelEvent): void {
+  // macOS turns Shift + wheel into horizontal scrolling, so take the larger axis.
+  const raw = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+  const pixels =
+    event.deltaMode === WheelEvent.DOM_DELTA_LINE
+      ? raw * 40
+      : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+        ? raw * 800
+        : raw;
+  viewHeightWheelRemainder += pixels;
+  const steps = Math.trunc(viewHeightWheelRemainder / 30);
+  if (steps === 0) {
+    return;
+  }
+  viewHeightWheelRemainder -= steps * 30;
+  if (viewMode === "arrangement") {
+    setViewHeight(arrangementTrackHeight - steps * 4);
+  } else {
+    setViewHeight(pianoRollRowHeight - steps);
   }
 }
 

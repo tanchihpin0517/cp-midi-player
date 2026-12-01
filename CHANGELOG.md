@@ -26,6 +26,8 @@
 - In the note area, a left drag moves the playhead with the pointer (mouse and
   pen; touch keeps scrolling) and a right drag pans through time and tracks.
   Right-clicking no longer seeks or opens the browser's menu there.
+- Ctrl/Cmd + Shift + wheel over the note area changes the track height (or the
+  pitch row height in the Roll view) in the slider's steps.
 - Track rows keep the lane height in the Roll view too, so switching views no
   longer resizes them.
 - The Roll view no longer draws a piano keyboard unless `piano-keys`

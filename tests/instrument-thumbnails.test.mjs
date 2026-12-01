@@ -8,7 +8,7 @@ import {
   resolveInstrumentFamily
 } from "../src/instrument-thumbnails.ts";
 
-test("General MIDI families map to their sprite cells", () => {
+test("General MIDI families map to their icon cells", () => {
   const families = [
     "piano",
     "chromatic percussion",
@@ -77,11 +77,11 @@ test("instrument families map to CSP-safe track palette classes", () => {
 test("instrument families receive stable semantic colors", () => {
   assert.equal(
     getInstrumentFamilyColor("piano", false),
-    "rgb(78, 135, 212)"
+    "rgb(91, 131, 232)"
   );
   assert.equal(
     getInstrumentFamilyColor("bass", false),
-    "rgb(50, 166, 151)"
+    "rgb(47, 174, 140)"
   );
   assert.notEqual(
     getInstrumentFamilyColor("piano", false),
@@ -92,19 +92,19 @@ test("instrument families receive stable semantic colors", () => {
 test("instruments in one family receive nearby lightness variants", () => {
   assert.equal(
     getInstrumentFamilyColor("piano", false, 1),
-    "rgb(66, 123, 200)"
+    "rgb(79, 119, 220)"
   );
   assert.equal(
     getInstrumentFamilyColor("piano", false, 2),
-    "rgb(90, 147, 224)"
+    "rgb(103, 143, 244)"
   );
 });
 
 test("track UI palettes use broadly supported precomputed sRGB colors", () => {
   const palette = getInstrumentFamilyPalette("guitar", false);
-  assert.equal(palette.solid, "rgb(215, 154, 52)");
-  assert.equal(palette.surface, "rgba(215, 154, 52, 0.46)");
-  assert.equal(palette.border, "rgba(215, 154, 52, 0.9)");
+  assert.equal(palette.solid, "rgb(224, 160, 48)");
+  assert.equal(palette.surface, "rgba(224, 160, 48, 0.46)");
+  assert.equal(palette.border, "rgba(224, 160, 48, 0.9)");
   assert.doesNotMatch(Object.values(palette).join(" "), /oklch|color-mix/);
 });
 

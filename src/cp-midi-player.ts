@@ -21,7 +21,7 @@ export type MountOptions = {
    */
   soundFont?: string | ArrayBuffer;
   soundFontLabel?: string;
-  /** Folder holding the worklet, SoundFont, sprite and font. Defaults to the script's folder. */
+  /** Folder holding the worklet, SoundFont and font. Defaults to the script's folder. */
   assetBase?: string;
   /** "auto" follows prefers-color-scheme. */
   theme?: "auto" | "dark" | "light";
@@ -47,40 +47,82 @@ const webStyles = `
   width: auto;
   /* Fits the track list unless the page sets a height; see fitHeightToTracks. */
   height: var(--cp-midi-player-fit-height, 32rem);
-  --light-surface-base: oklch(99% 0.002 255);
-  --light-surface-raised: oklch(96.4% 0.004 255);
-  --light-surface-control: oklch(100% 0 0);
-  --light-border: oklch(85% 0.006 255);
-  --light-text: oklch(24% 0.01 255);
-  --light-text-muted: oklch(47% 0.01 255);
-  --light-playhead: oklch(32% 0.03 255);
+  --light-surface-base: #ffffff;
+  --light-surface-raised: #f6f7f9;
+  --light-surface-control: #eceef1;
+  --light-surface-hover: #e3e6eb;
+  --light-segment-on: #ffffff;
+  --light-border: #e1e4e9;
+  --light-border-strong: #d3d8df;
+  --light-text: #1a1d23;
+  --light-text-muted: #5d6470;
+  --light-accent: #4f63d9;
+  --light-accent-text: #ffffff;
+  --light-accent-soft: rgba(79, 99, 217, 0.12);
+  --light-range-track: #d5dae1;
+  --light-range-thumb: #ffffff;
+  --light-piano-key-light: #ffffff;
+  --light-piano-key-dark: #353a44;
+  --light-piano-key-label: #5d6470;
+  --light-mute-on: #f0b43c;
+  --light-mute-on-text: #3a2a05;
+  --light-boost: #9a6700;
+  --light-track-ink: #000000;
 }
 :host([hidden]) { display: none; }
 :host([theme="light"]) {
   color-scheme: light;
-  --brand-blue: oklch(43% 0.122 252);
-  --brand-gold: oklch(76% 0.142 82);
   --surface-base: var(--light-surface-base);
   --surface-raised: var(--light-surface-raised);
   --surface-control: var(--light-surface-control);
+  --surface-hover: var(--light-surface-hover);
+  --segment-on: var(--light-segment-on);
   --border: var(--light-border);
+  --border-strong: var(--light-border-strong);
   --text: var(--light-text);
   --text-muted: var(--light-text-muted);
-  --playhead: var(--light-playhead);
+  --accent: var(--light-accent);
+  --accent-text: var(--light-accent-text);
+  --accent-soft: var(--light-accent-soft);
+  --range-track: var(--light-range-track);
+  --range-thumb: var(--light-range-thumb);
+  --piano-key-light: var(--light-piano-key-light);
+  --piano-key-dark: var(--light-piano-key-dark);
+  --piano-key-border: var(--light-border);
+  --piano-key-label: var(--light-piano-key-label);
+  --mute-on: var(--light-mute-on);
+  --mute-on-text: var(--light-mute-on-text);
+  --boost: var(--light-boost);
+  --warning: var(--light-boost);
+  --track-ink: var(--light-track-ink);
 }
 :host([theme="dark"]) { color-scheme: dark; }
 @media (prefers-color-scheme: light) {
   :host(:not([theme="dark"])) {
     color-scheme: light;
-    --brand-blue: oklch(43% 0.122 252);
-    --brand-gold: oklch(76% 0.142 82);
     --surface-base: var(--light-surface-base);
     --surface-raised: var(--light-surface-raised);
     --surface-control: var(--light-surface-control);
+    --surface-hover: var(--light-surface-hover);
+    --segment-on: var(--light-segment-on);
     --border: var(--light-border);
+    --border-strong: var(--light-border-strong);
     --text: var(--light-text);
     --text-muted: var(--light-text-muted);
-    --playhead: var(--light-playhead);
+    --accent: var(--light-accent);
+    --accent-text: var(--light-accent-text);
+    --accent-soft: var(--light-accent-soft);
+    --range-track: var(--light-range-track);
+    --range-thumb: var(--light-range-thumb);
+    --piano-key-light: var(--light-piano-key-light);
+    --piano-key-dark: var(--light-piano-key-dark);
+    --piano-key-border: var(--light-border);
+    --piano-key-label: var(--light-piano-key-label);
+    --mute-on: var(--light-mute-on);
+    --mute-on-text: var(--light-mute-on-text);
+    --boost: var(--light-boost);
+    --warning: var(--light-boost);
+    --track-ink: var(--light-track-ink);
   }
 }
 `;
@@ -140,11 +182,6 @@ export function mount(target: HTMLElement, options: MountOptions): CpMidiPlayer 
   if (options.theme && options.theme !== "auto") {
     target.setAttribute("theme", options.theme);
   }
-  target.style.setProperty(
-    "--instrument-sprite",
-    `url("${asset("gm-instrument-families.png")}")`
-  );
-
   const shadow = target.shadowRoot ?? target.attachShadow({ mode: "open" });
   shadow.innerHTML = `
     <style>${playerStyles}${webStyles}</style>
@@ -256,7 +293,7 @@ export function mount(target: HTMLElement, options: MountOptions): CpMidiPlayer 
 /** Header, one 88 px lane per track and the transport, within 14 to 44 rem. */
 function fitHeightToTracks(target: HTMLElement, trackCount: number): void {
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  const content = 48 + Math.max(1, trackCount) * 88 + 56;
+  const content = 48 + Math.max(1, trackCount) * 88 + 64;
   const height = Math.min(44 * rem, Math.max(14 * rem, content));
   target.style.setProperty("--cp-midi-player-fit-height", `${height}px`);
 }

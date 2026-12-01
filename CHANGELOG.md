@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- Redesign the player: cool neutral grays, 6 px corners, the system UI font for
+  text and JetBrains Mono for numbers. Light and dark themes share the layout.
+- Track rows span the rail and their lane without gaps. Each row shows an
+  instrument icon tile, the name, M and S, the instrument menu and a volume
+  slider filled in the track's color. Recordings show their own waveform in the
+  tile.
+- Icons for all 16 General MIDI families replace the photo artwork, and the
+  `gm-instrument-families.png` sprite is no longer shipped.
+- Refresh the instrument family and recording colors.
+- The Tracks/Roll switch sits in the rail's heading; zoom and height stay on the
+  ruler, which is now as tall as the heading in both views. The playhead uses
+  the accent color and hangs from a tab on the ruler.
+- Narrow players give the view tools their own row and stack each track's
+  controls in three lines; labels no longer shrink below 11 px on phones.
+- The transport has rounded buttons, a Follow toggle with a status dot, and a
+  position slider filled up to the playhead.
+
 ## 0.1.0
 
 First release as `cp-midi-player`, forked from

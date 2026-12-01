@@ -33,7 +33,6 @@ const assets = [
   ["node_modules/spessasynth_lib/dist/spessasynth_processor.min.js", "spessasynth_processor.min.js"],
   ["assets/soundfonts/GeneralUser-GS.sf3", "GeneralUser-GS.sf3"],
   ["assets/soundfonts/GeneralUser-GS-LICENSE.txt", "GeneralUser-GS-LICENSE.txt"],
-  ["assets/instruments/gm-families-modern.png", "gm-instrument-families.png"],
   ["assets/fonts/JetBrainsMono-Variable.ttf", "JetBrainsMono-Variable.ttf"],
   ["assets/fonts/JetBrainsMono-OFL.txt", "JetBrainsMono-OFL.txt"],
   ["LICENSE", "LICENSE"]

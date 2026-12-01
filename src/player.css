@@ -1,3 +1,5 @@
+/* Dark is the default theme; cp-midi-player.ts maps the light tokens onto these
+   names when the page or the visitor's system asks for light. */
 :host {
   color-scheme: light dark;
   --space-xs: 0.25rem;
@@ -5,35 +7,41 @@
   --space-md: 0.75rem;
   --space-lg: 1rem;
   --space-xl: 1.5rem;
-  --track-rail: 20rem;
+  --track-rail: 18.75rem;
   --arrangement-track-height: 88px;
-  --transport-height: 3.5rem;
-  --brand-blue: oklch(70% 0.13 252);
-  --brand-gold: oklch(78% 0.14 82);
-  --brand-on-accent: oklch(97% 0.006 250);
-  --focus: var(--brand-blue);
-  --playhead: oklch(88% 0.015 230);
-  --surface-base: oklch(18% 0.008 255);
-  --surface-raised: oklch(21% 0.009 255);
-  --surface-control: oklch(25% 0.01 255);
-  --surface-hover: color-mix(in oklch, var(--surface-control), var(--text) 4%);
-  --border: oklch(39% 0.012 255);
-  --text: oklch(88% 0.006 255);
-  --text-muted: oklch(68% 0.008 255);
-  --accent: var(--brand-blue);
-  --accent-text: var(--brand-on-accent);
-  --warning: oklch(76% 0.14 78);
-  --piano-key-light: oklch(96.7% 0.004 250);
-  --piano-key-dark: oklch(22.5% 0.013 255);
-  --piano-key-border: oklch(42% 0.012 255);
-  --piano-key-label: oklch(38% 0.012 255);
-  /* Track cards always sit on dark photography, independent of the editor theme. */
-  --track-control-background: rgba(5, 8, 12, 0.78);
-  --track-control-hover-background: rgba(35, 42, 52, 0.94);
-  --track-control-border: rgba(242, 245, 248, 0.56);
-  --track-control-foreground: rgb(242, 245, 248);
-  --interface-font: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
-  --canvas-label-size: 10px;
+  --heading-height: 3rem;
+  --transport-height: 4rem;
+  --radius: 6px;
+  --radius-inner: 4px;
+  --surface-base: #16181d;
+  --surface-raised: #1d2026;
+  --surface-control: #2a2e36;
+  --surface-hover: #353a44;
+  --segment-on: #444a56;
+  --border: #2c3038;
+  --border-strong: #3a3f49;
+  --text: #e8eaee;
+  --text-muted: #a1a7b3;
+  --accent: #8c9cf5;
+  --accent-text: #14161b;
+  --accent-soft: rgba(140, 156, 245, 0.18);
+  --focus: var(--accent);
+  --playhead: var(--accent);
+  --range-track: #3a3f49;
+  --range-thumb: #e8eaee;
+  --piano-key-light: #cdd1d9;
+  --piano-key-dark: #2a2e36;
+  --piano-key-border: #3a3f49;
+  --piano-key-label: #3a3f49;
+  --mute-on: #e9b44c;
+  --mute-on-text: #1a1b20;
+  --boost: #e9b44c;
+  --warning: #e9b44c;
+  /* Track icons mix the track color toward this: lighter on dark, darker on light. */
+  --track-ink: #ffffff;
+  --interface-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono-font: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --canvas-label-size: 11px;
   font-family: var(--interface-font);
   font-size: 13px;
 }
@@ -60,10 +68,10 @@
 }
 
 :host {
-  font-family: var(--interface-font);
   font-synthesis: none;
   color: var(--text);
   background: var(--surface-base);
+  -webkit-font-smoothing: antialiased;
 }
 
 button,
@@ -131,7 +139,7 @@ select:focus-visible {
 .loading-mark {
   width: 1.25rem;
   height: 1.25rem;
-  border: 2px solid var(--border);
+  border: 2px solid var(--border-strong);
   border-top-color: var(--accent);
   border-radius: 50%;
   animation: spin 700ms linear infinite;
@@ -143,7 +151,79 @@ select:focus-visible {
   }
 }
 
+/* ---------------------------------------------------------- Range inputs */
+
+/* Sliders draw their filled part from --fill, which player.ts keeps in step. */
+.range-input {
+  --fill: 0%;
+  --range-color: var(--accent);
+  width: 100%;
+  height: 1rem;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.range-input:focus-visible {
+  outline-offset: 3px;
+}
+
+.range-input::-webkit-slider-runnable-track {
+  height: 4px;
+  border: 0;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--range-color) 0 var(--fill),
+    var(--range-track) var(--fill) 100%
+  );
+}
+
+.range-input::-webkit-slider-thumb {
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-top: -4px;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  border-radius: 50%;
+  background: var(--range-thumb);
+  box-shadow:
+    0 0 0 1.5px var(--range-color),
+    0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.range-input::-moz-range-track {
+  height: 4px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--range-track);
+}
+
+.range-input::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--range-color);
+}
+
+.range-input::-moz-range-thumb {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--range-thumb);
+  box-shadow:
+    0 0 0 1.5px var(--range-color),
+    0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+/* ---------------------------------------------------------------- Layout */
+
 .app-shell {
+  position: relative;
   width: 100%;
   height: 100%;
   display: grid;
@@ -156,33 +236,38 @@ select:focus-visible {
 .track-rail {
   grid-area: tracks;
   display: grid;
-  grid-template-rows: 3rem minmax(0, 1fr);
+  grid-template-rows: var(--heading-height) minmax(0, 1fr);
   min-width: 0;
   background: var(--surface-raised);
-  border-right: 1.5px solid var(--border);
+  border-right: 1px solid var(--border);
 }
 
 .section-heading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--space-sm);
+  min-width: 0;
   padding: 0 var(--space-lg);
-  border-bottom: 1.5px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 .section-heading h1 {
   margin: 0;
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
   line-height: 1.25;
-  text-transform: uppercase;
 }
 
 .track-count {
+  padding: 0.125rem 0.375rem;
+  border-radius: var(--radius-inner);
+  background: var(--surface-control);
   color: var(--text-muted);
+  font-family: var(--mono-font);
   font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  line-height: 1.2;
 }
 
 .track-list {
@@ -193,190 +278,149 @@ select:focus-visible {
   overscroll-behavior: none;
 }
 
-.app-shell[data-view-mode="arrangement"] .track-row,
-.app-shell[data-view-mode="arrangement"] .track-cover {
-  min-height: var(--arrangement-track-height);
-  height: var(--arrangement-track-height);
-}
+/* ------------------------------------------------------------ Track rows */
 
+/* A row lines up with its lane on the canvas: tile, name and mix buttons on
+   top, instrument and volume below. */
 .track-row {
-  --track-rgb: 121, 139, 163;
-  --track-controls-reserve: 6rem;
+  --track-rgb: 120, 138, 165;
   --track-color: rgb(var(--track-rgb));
-  --track-glow: rgba(var(--track-rgb), 0.22);
-  --track-surface: rgba(var(--track-rgb), 0.46);
-  --track-surface-strong: rgba(var(--track-rgb), 0.68);
-  --track-border: rgba(var(--track-rgb), 0.9);
-  --track-text: rgba(242, 245, 248, 0.88);
+  --track-tint: rgba(var(--track-rgb), 0.14);
+  --track-icon: color-mix(in srgb, var(--track-color) 72%, var(--track-ink));
+  --tile-size: 3.25rem;
   position: relative;
-  min-height: 7rem;
-  display: block;
-  padding: 0;
-  border-bottom: 1.5px solid var(--border);
+  height: 5.5rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "tile name mix"
+    "tile meta volume";
+  align-content: center;
+  column-gap: var(--space-md);
+  row-gap: var(--space-sm);
+  padding: 0 0.875rem 0 var(--space-lg);
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  container: track-row / size;
 }
 
-.track-family-piano { --track-rgb: 78, 135, 212; }
-.track-family-chromatic-percussion { --track-rgb: 211, 164, 59; }
-.track-family-organ { --track-rgb: 164, 105, 194; }
-.track-family-guitar { --track-rgb: 215, 154, 52; }
-.track-family-bass { --track-rgb: 50, 166, 151; }
-.track-family-strings { --track-rgb: 204, 91, 150; }
-.track-family-ensemble { --track-rgb: 173, 111, 188; }
-.track-family-brass { --track-rgb: 220, 112, 47; }
-.track-family-reed { --track-rgb: 112, 167, 65; }
-.track-family-pipe { --track-rgb: 58, 168, 108; }
-.track-family-synth-lead { --track-rgb: 54, 155, 202; }
-.track-family-synth-pad { --track-rgb: 113, 111, 203; }
-.track-family-synth-effects { --track-rgb: 72, 135, 188; }
-.track-family-world { --track-rgb: 164, 166, 55; }
-.track-family-percussion { --track-rgb: 214, 86, 69; }
-.track-family-sound-effects { --track-rgb: 121, 139, 163; }
+.app-shell[data-view-mode="arrangement"] .track-row {
+  --tile-size: clamp(2rem, calc(var(--arrangement-track-height) - 2.25rem), 3.25rem);
+  height: var(--arrangement-track-height);
+  /* Short lanes close the gap between the two lines instead of clipping them. */
+  row-gap: clamp(2px, calc((var(--arrangement-track-height) - 52px) / 4), 0.5rem);
+}
 
-.track-cover-audio {
-  background: rgb(11, 14, 19);
+.track-family-piano { --track-rgb: 91, 131, 232; }
+.track-family-chromatic-percussion { --track-rgb: 214, 166, 38; }
+.track-family-organ { --track-rgb: 158, 104, 214; }
+.track-family-guitar { --track-rgb: 224, 160, 48; }
+.track-family-bass { --track-rgb: 47, 174, 140; }
+.track-family-strings { --track-rgb: 214, 92, 152; }
+.track-family-ensemble { --track-rgb: 155, 111, 224; }
+.track-family-brass { --track-rgb: 230, 118, 46; }
+.track-family-reed { --track-rgb: 110, 170, 58; }
+.track-family-pipe { --track-rgb: 52, 170, 110; }
+.track-family-synth-lead { --track-rgb: 40, 160, 210; }
+.track-family-synth-pad { --track-rgb: 110, 108, 220; }
+.track-family-synth-effects { --track-rgb: 70, 135, 200; }
+.track-family-world { --track-rgb: 170, 165, 50; }
+.track-family-percussion { --track-rgb: 232, 106, 92; }
+.track-family-sound-effects { --track-rgb: 120, 138, 165; }
+
+.track-tile {
+  grid-area: tile;
+  width: var(--tile-size);
+  height: var(--tile-size);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--track-tint);
+  color: var(--track-icon);
+}
+
+.track-icon {
+  width: 55%;
+  height: 55%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.track-icon .icon-solid {
+  fill: currentColor;
+  stroke: none;
 }
 
 .track-audio-art {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
 }
 
-.track-row:hover .track-cover-art {
-  filter: saturate(0.96) contrast(1.08) brightness(0.96);
-}
-
-.track-row[data-enabled="false"] {
-  color: var(--text-muted);
-  opacity: 0.62;
-}
-
-.track-row[data-enabled="false"]:hover {
-  opacity: 0.82;
-}
-
-.track-channel,
-.time-readout,
-.position-readout {
-  font-variant-numeric: tabular-nums;
-}
-
-.track-cover {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 7rem;
+.track-name {
+  grid-area: name;
   min-width: 0;
   overflow: hidden;
-  border: 0;
-  /* Covers are dark artwork in both themes; this shows only while art loads. */
-  background: rgb(12, 16, 22);
-  isolation: isolate;
-  /* Its height is always explicit, so it can answer height queries below. */
-  container: track-cover / size;
-}
-
-/* Short rows have no room for the index above the name; drop it rather than
-   let the two overlap. */
-@container track-cover (max-height: 4.25rem) {
-  .track-cover-number {
-    display: none;
-  }
-}
-
-.track-cover::after {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  content: "";
-  background:
-    linear-gradient(
-      0deg,
-      rgba(12, 16, 22, 0.92) 0%,
-      rgba(12, 16, 22, 0.48) 42%,
-      transparent 78%
-    ),
-    linear-gradient(
-      90deg,
-      rgba(12, 16, 22, 0.22) 0%,
-      rgba(12, 16, 22, 0.08) 48%,
-      rgba(12, 16, 22, 0.76) 100%
-    );
-  pointer-events: none;
-}
-
-.track-cover-art {
-  position: absolute;
-  z-index: 1;
-  top: 50%;
-  left: 0;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 2 / 1;
-  background-image: var(--instrument-sprite);
-  background-repeat: no-repeat;
-  background-size: 400% 400%;
-  filter: saturate(0.86) contrast(1.08) brightness(0.88);
-  transform: translateY(-50%);
-}
-
-.track-cover-art[data-family-index="0"] { background-position: 0% 0%; }
-.track-cover-art[data-family-index="1"] { background-position: 33.333% 0%; }
-.track-cover-art[data-family-index="2"] { background-position: 66.667% 0%; }
-.track-cover-art[data-family-index="3"] { background-position: 100% 0%; }
-.track-cover-art[data-family-index="4"] { background-position: 0% 33.333%; }
-.track-cover-art[data-family-index="5"] { background-position: 33.333% 33.333%; }
-.track-cover-art[data-family-index="6"] { background-position: 66.667% 33.333%; }
-.track-cover-art[data-family-index="7"] { background-position: 100% 33.333%; }
-.track-cover-art[data-family-index="8"] { background-position: 0% 66.667%; }
-.track-cover-art[data-family-index="9"] { background-position: 33.333% 66.667%; }
-.track-cover-art[data-family-index="10"] { background-position: 66.667% 66.667%; }
-.track-cover-art[data-family-index="11"] { background-position: 100% 66.667%; }
-.track-cover-art[data-family-index="12"] { background-position: 0% 100%; }
-.track-cover-art[data-family-index="13"] { background-position: 33.333% 100%; }
-.track-cover-art[data-family-index="14"] { background-position: 66.667% 100%; }
-.track-cover-art[data-family-index="15"] { background-position: 100% 100%; }
-
-.track-cover-number,
-.track-cover .track-name,
-.track-copy {
-  position: absolute;
-  z-index: 3;
-  left: 0.75rem;
-  right: var(--track-controls-reserve);
-  max-width: none;
-  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-shadow:
-    0 1px 2px var(--surface-base),
-    0 0 8px rgba(12, 16, 22, 0.82);
-}
-
-.track-cover-number {
-  top: 0.5rem;
-  color: rgba(242, 245, 248, 0.78);
-  font-size: 0.625rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-}
-
-.track-cover .track-name {
-  top: auto;
-  bottom: 1.75rem;
-  color: var(--brand-on-accent);
   font-size: 0.875rem;
-  font-weight: 750;
-  letter-spacing: -0.025em;
-  line-height: 1.15;
-  text-align: left;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.track-row[data-enabled="false"] .track-name {
+  color: var(--text-muted);
+}
+
+.track-row[data-enabled="false"] .track-tile {
+  opacity: 0.5;
+}
+
+.track-mix-buttons {
+  grid-area: mix;
+  justify-self: end;
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.track-mix-button {
+  width: 1.75rem;
+  height: 1.625rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-inner);
+  background: var(--surface-control);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.71875rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.track-mix-button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.track-mute[aria-pressed="true"],
+.track-mute[aria-pressed="true"]:hover {
+  background: var(--mute-on);
+  color: var(--mute-on-text);
+}
+
+.track-solo[aria-pressed="true"],
+.track-solo[aria-pressed="true"]:hover {
+  background: var(--accent);
+  color: var(--accent-text);
 }
 
 .track-copy {
-  bottom: 0.45rem;
-  text-align: left;
+  grid-area: meta;
+  min-width: 0;
 }
 
 .track-meta {
@@ -384,16 +428,14 @@ select:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.track-meta {
-  color: rgba(242, 245, 248, 0.76);
-  font-size: 0.6875rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
   font-weight: 500;
-  line-height: 1.45;
+  line-height: 1.25;
 }
 
-.track-meta-warning {
+.track-meta-warning,
+.track-preset-control.track-meta-warning .track-preset-select {
   color: var(--warning);
 }
 
@@ -401,7 +443,21 @@ select:focus-visible {
   position: relative;
   display: block;
   min-width: 0;
-  color: rgba(242, 245, 248, 0.76);
+  color: var(--text-muted);
+}
+
+/* The native arrow is hidden so the menu reads as text; this chevron replaces it. */
+.track-preset-control::after {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  width: 0.3125rem;
+  height: 0.3125rem;
+  content: "";
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
 }
 
 .track-preset-select {
@@ -410,17 +466,24 @@ select:focus-visible {
   min-width: 0;
   height: 1.25rem;
   margin: 0;
-  padding: 0 1.25rem 0 0;
+  padding: 0 1rem 0 0;
   overflow: hidden;
   border: 0;
+  border-radius: var(--radius-inner);
   color: inherit;
   background: transparent;
   cursor: pointer;
-  font-size: 0.6875rem;
+  appearance: none;
+  -webkit-appearance: none;
+  font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.25rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.track-preset-select:hover {
+  color: var(--text);
 }
 
 .track-preset-select:disabled {
@@ -434,128 +497,35 @@ select:focus-visible {
   background: var(--surface-raised);
 }
 
-.track-preset-control.track-meta-warning .track-preset-select {
-  color: var(--warning);
-}
-
-.track-state {
-  position: absolute;
-  z-index: 4;
-  top: 50%;
-  right: 0.75rem;
-  display: grid;
-  justify-items: end;
-  gap: 0.1875rem;
-  transform: translateY(-50%);
-  text-shadow:
-    0 1px 2px var(--surface-base),
-    0 0 8px rgba(12, 16, 22, 0.82);
-}
-
-.track-mix-buttons {
-  display: grid;
-  grid-template-columns: repeat(2, 1.75rem);
-  gap: 0.1875rem;
-}
-
-.track-mix-button {
-  width: 1.75rem;
-  min-width: 1.75rem;
-  height: 1.5rem;
-  min-height: 1.5rem;
-  padding: 0;
-  border: 1.5px solid var(--track-control-border);
-  border-radius: 0;
-  background: var(--track-control-background);
-  color: var(--track-control-foreground);
-  cursor: pointer;
-  font-size: 0.6875rem;
-  font-weight: 800;
-  line-height: 1;
-  text-shadow: none;
-}
-
-.track-mix-button:hover {
-  border-color: var(--track-control-foreground);
-  background: var(--track-control-hover-background);
-  color: var(--track-control-foreground);
-}
-
-.track-mute[aria-pressed="true"] {
-  border-color: rgb(214, 86, 69);
-  background: rgb(214, 86, 69);
-  color: rgb(5, 8, 12);
-}
-
-.track-solo[aria-pressed="true"] {
-  border-color: var(--track-border);
-  background: var(--track-color);
-  color: rgb(5, 8, 12);
-}
-
-.track-row[data-solo="true"] .track-cover::after {
-  box-shadow: inset -2px 0 0 var(--track-color);
-}
-
 .track-volume {
-  width: 4.5rem;
-  display: grid;
-  gap: 0.0625rem;
-  margin-top: 0.25rem;
-  cursor: pointer;
-}
-
-.track-volume-header {
+  grid-area: volume;
+  justify-self: end;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  color: rgba(242, 245, 248, 0.72);
-  font-size: 0.5625rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  line-height: 1;
-  text-transform: uppercase;
-}
-
-.track-volume[data-boosted="true"] .track-volume-value {
-  color: var(--brand-gold);
+  gap: var(--space-sm);
+  cursor: pointer;
 }
 
 .track-volume-slider {
-  width: 100%;
-  height: 0.75rem;
-  margin: 0;
-  padding: 0;
-  appearance: none;
-  background: transparent;
-  cursor: ew-resize;
+  --range-color: var(--track-color);
+  width: 3.75rem;
 }
 
-.track-volume-slider::-webkit-slider-runnable-track {
-  height: 0.125rem;
-  border: 0;
-  background: rgba(242, 245, 248, 0.42);
+.track-volume-value {
+  width: 1.625rem;
+  color: var(--text-muted);
+  font-family: var(--mono-font);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  text-align: right;
 }
 
-.track-volume-slider::-webkit-slider-thumb {
-  width: 0.5rem;
-  height: 0.75rem;
-  margin-top: -0.3125rem;
-  appearance: none;
-  border: 1px solid rgba(242, 245, 248, 0.72);
-  border-radius: 0;
-  background: var(--track-color);
+.track-volume[data-boosted="true"] .track-volume-value {
+  color: var(--boost);
 }
 
-.track-volume-slider:active::-webkit-slider-thumb {
-  background: var(--brand-on-accent);
-}
-
-.track-volume[data-boosted="true"] .track-volume-slider::-webkit-slider-thumb {
-  border-color: var(--brand-gold);
-  background: var(--brand-gold);
-}
+/* ---------------------------------------------------------------- Canvas */
 
 .piano-roll-region {
   position: relative;
@@ -581,45 +551,85 @@ select:focus-visible {
   cursor: crosshair;
 }
 
+/* ------------------------------------------------------------ View tools */
+
+/* One band over the headings: the view switch sits at the right of the rail's
+   heading, zoom and height at the right of the ruler. Narrow players give the
+   band a row of its own (below). */
 .view-tools {
   position: absolute;
-  top: var(--space-sm);
-  right: var(--space-sm);
+  z-index: 3;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--heading-height);
+  display: grid;
+  grid-template-columns: var(--track-rail) minmax(0, 1fr);
+  align-items: center;
+  pointer-events: none;
+}
+
+.view-tools > * {
+  pointer-events: auto;
+}
+
+.view-mode-switch,
+.zoom-buttons {
   display: flex;
-  gap: 0;
-  padding: 0;
-  border: 1.5px solid var(--border);
-  border-radius: 0;
-  background: var(--surface-raised);
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius);
+  background: var(--surface-control);
 }
 
 .view-mode-switch {
-  display: flex;
-  border-right: 1.5px solid var(--border);
+  grid-column: 1;
+  justify-self: end;
+  margin-right: 0.625rem;
 }
 
-.view-tools .view-mode-button {
-  width: auto;
-  padding: 0 0.625rem;
-  color: var(--text-muted);
-  font-weight: inherit;
-  letter-spacing: normal;
-  text-transform: none;
-}
-
-.view-tools .view-mode-button[aria-pressed="true"] {
-  color: var(--accent-text);
-  background: var(--accent);
-}
-
-.track-height-control {
+.view-mode-button {
   height: 1.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--radius-inner);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.78125rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.view-mode-button:hover {
+  color: var(--text);
+}
+
+.view-mode-button[aria-pressed="true"] {
+  background: var(--segment-on);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.view-zoom {
+  grid-column: 2;
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 0.375rem;
-  padding: 0 0.5rem;
+  margin-right: 0.625rem;
+}
+
+.track-height-control {
+  height: 2rem;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 0 0.625rem;
+  border-radius: var(--radius);
+  background: var(--surface-control);
   color: var(--text-muted);
-  border-right: 1.5px solid var(--border);
 }
 
 .track-height-control[hidden] {
@@ -627,55 +637,49 @@ select:focus-visible {
 }
 
 .track-height-control input {
-  width: 4.75rem;
-  height: 1rem;
-  margin: 0;
-  appearance: none;
-  background: transparent;
+  --range-color: var(--text-muted);
+  width: 3.75rem;
   cursor: ns-resize;
 }
 
-.track-height-control input::-webkit-slider-runnable-track {
-  height: 2px;
-  background: color-mix(in oklch, var(--text-muted), transparent 35%);
-}
-
-.track-height-control input::-webkit-slider-thumb {
-  width: 0.5rem;
-  height: 0.75rem;
-  margin-top: -0.3125rem;
-  appearance: none;
-  border: 1px solid var(--border);
-  border-radius: 0;
-  background: var(--accent);
-}
-
-.view-tools-divider {
-  display: none;
-}
-
-.view-tools button {
+.zoom-buttons button {
   min-width: 1.75rem;
   height: 1.75rem;
-  padding: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 0.5rem;
   border: 0;
-  border-right: 1.5px solid
-    color-mix(in oklch, var(--border), transparent 20%);
+  border-radius: var(--radius-inner);
   background: transparent;
+  color: var(--text);
   cursor: pointer;
-  font-size: 0.75rem;
-  font-weight: 400;
-  letter-spacing: normal;
-  text-transform: none;
+  font-size: 0.78125rem;
+  font-weight: 600;
+  line-height: 1;
 }
 
-.view-tools button:last-child {
-  border-right: 0;
+.zoom-buttons #zoom-out,
+.zoom-buttons #zoom-in {
+  width: 1.75rem;
+  padding: 0;
 }
 
-.view-tools button:hover {
-  background: var(--surface-control);
+.zoom-buttons button:hover {
+  background: var(--surface-hover);
 }
+
+.view-tools-icon {
+  display: block;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ------------------------------------------------------------- Transport */
 
 .transport {
   position: relative;
@@ -684,42 +688,14 @@ select:focus-visible {
   grid-template-columns: auto 11.5rem minmax(9rem, 1fr) auto auto;
   align-items: center;
   gap: 0.875rem;
-  padding: 0.375rem var(--space-md);
+  padding: 0 var(--space-lg);
   background: var(--surface-raised);
-  border-top: 1.5px solid var(--border);
+  border-top: 1px solid var(--border);
 }
 
 /* Without the SoundFont menu the transport has one column fewer. */
 .transport[data-soundfont-menu="off"] {
   grid-template-columns: auto 11.5rem minmax(9rem, 1fr) auto;
-}
-
-.export-button {
-  height: 2.25rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0 0.625rem;
-  border: 1.5px solid var(--border);
-  border-radius: 0;
-  color: var(--text);
-  background: transparent;
-  cursor: pointer;
-  font-size: 0.625rem;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.export-button:hover:not(:disabled) {
-  border-color: var(--accent);
-  background: var(--surface-hover);
-}
-
-.export-button:disabled {
-  cursor: wait;
-  opacity: 0.55;
 }
 
 .transport-cluster,
@@ -730,55 +706,32 @@ select:focus-visible {
 }
 
 .transport-cluster {
-  gap: 0.625rem;
+  gap: var(--space-md);
 }
 
 .transport-buttons {
-  overflow: hidden;
-  border: 1.5px solid var(--border);
-  border-radius: 0;
+  gap: 0.375rem;
 }
 
 .transport-button {
-  display: grid;
-  place-items: center;
   width: 2.25rem;
   height: 2.25rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
   border: 0;
-  border-right: 1.5px solid var(--border);
-  border-radius: 0;
-  background: transparent;
+  border-radius: var(--radius);
+  background: var(--surface-control);
+  color: var(--text);
   cursor: pointer;
-  font-size: 0.875rem;
-}
-
-.transport-icon {
-  display: block;
-  width: 1rem;
-  height: 1rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: square;
-  stroke-linejoin: miter;
-  stroke-width: 1.5;
-}
-
-.transport-icon[hidden] {
-  display: none;
-}
-
-.transport-icon-fill {
-  fill: currentColor;
-  stroke: none;
-}
-
-.transport-button:last-child {
-  border-right: 0;
 }
 
 .transport-button.primary {
-  color: var(--accent-text);
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: calc(var(--radius) + 2px);
   background: var(--accent);
+  color: var(--accent-text);
 }
 
 .transport-button:hover:not(:disabled) {
@@ -786,7 +739,7 @@ select:focus-visible {
 }
 
 .transport-button.primary:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--accent), var(--text) 8%);
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
 
 .transport-button:active:not(:disabled) {
@@ -798,46 +751,67 @@ select:focus-visible {
   opacity: 0.45;
 }
 
-.transport-divider {
-  width: 1px;
-  height: 1.5rem;
-  background: var(--border);
+.transport-icon {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.transport-button.primary .transport-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.transport-icon[hidden] {
+  display: none;
+}
+
+.transport-icon-fill {
+  fill: currentColor;
+  stroke: none;
 }
 
 .transport-follow-toggle {
+  height: 2rem;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  height: 2.25rem;
-  padding: 0 0.625rem;
-  border: 1.5px solid var(--border);
-  border-radius: 0;
+  gap: var(--space-sm);
+  padding: 0 var(--space-md);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface-control);
   color: var(--text-muted);
-  background: transparent;
   cursor: pointer;
-  font-family: var(--interface-font);
-  font-size: 0.625rem;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.78125rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.transport-follow-state {
+.transport-follow-dot {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+.transport-follow-toggle:hover {
   color: var(--text);
 }
 
 .transport-follow-toggle[aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--accent-text);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.transport-follow-toggle[aria-pressed="true"] .transport-follow-dot {
   background: var(--accent);
-}
-
-.transport-follow-toggle[aria-pressed="true"] .transport-follow-state {
-  color: inherit;
-}
-
-.transport-follow-toggle:hover:not([aria-pressed="true"]) {
-  background: var(--surface-hover);
+  opacity: 1;
 }
 
 .transport-follow-toggle:active {
@@ -846,62 +820,74 @@ select:focus-visible {
 
 .time-group {
   min-width: 0;
-  justify-content: space-between;
-  gap: var(--space-md);
-  font-family: var(--interface-font);
+  align-items: baseline;
+  gap: 0.625rem;
+  font-family: var(--mono-font);
+  font-variant-numeric: tabular-nums;
 }
 
 .time-readout {
-  font-size: 0.9375rem;
+  font-size: 1.125rem;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
 
 .position-readout {
   color: var(--text-muted);
   font-size: 0.75rem;
+  font-weight: 500;
 }
 
 .scrubber {
-  width: 100%;
-  height: 1rem;
-  appearance: none;
-  background: transparent;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-
-.scrubber::-webkit-slider-runnable-track {
-  height: 2px;
-  background: color-mix(in oklch, var(--text-muted), transparent 45%);
+  --range-color: var(--accent);
 }
 
 .scrubber::-webkit-slider-thumb {
-  width: 0.75rem;
-  height: 0.75rem;
-  margin-top: -0.3125rem;
-  appearance: none;
-  border: 2px solid var(--surface-raised);
-  border-radius: 0;
-  background: var(--accent);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 1px 3px rgba(0, 0, 0, 0.18);
+}
+
+.scrubber::-moz-range-thumb {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 1px 3px rgba(0, 0, 0, 0.18);
+}
+
+.export-button,
+.soundfont-button {
+  height: 2.125rem;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text);
+  background: var(--surface-base);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.export-button {
+  padding: 0 0.875rem;
+  font-size: 0.78125rem;
+  font-weight: 600;
+}
+
+.export-button:hover:not(:disabled),
+.soundfont-button:hover {
+  border-color: var(--accent);
+}
+
+.export-button:disabled {
+  cursor: wait;
+  opacity: 0.55;
 }
 
 .soundfont-button {
   max-width: 18rem;
-  height: 2.25rem;
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: 0 var(--space-sm);
+  padding: 0 0.625rem;
   overflow: hidden;
-  border: 1.5px solid var(--border);
-  border-radius: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.soundfont-button:hover {
-  background: var(--surface-hover);
 }
 
 .soundfont-dot {
@@ -913,25 +899,22 @@ select:focus-visible {
 }
 
 .soundfont-button[data-state="ready"] .soundfont-dot {
-  background: oklch(72% 0.13 155);
+  background: #3fb27f;
 }
 
 .soundfont-button[data-state="loading"] .soundfont-dot {
-  background: oklch(76% 0.13 80);
+  background: #e9b44c;
 }
 
 .soundfont-button[data-state="error"] .soundfont-dot {
-  background: oklch(65% 0.2 25);
+  background: #e5534b;
 }
 
 .soundfont-title {
   flex: 0 0 auto;
   color: var(--text-muted);
-  font-family: var(--interface-font);
-  font-size: 0.625rem;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .soundfont-title-short {
@@ -940,11 +923,8 @@ select:focus-visible {
 
 .soundfont-mode {
   color: var(--text);
-  font-family: var(--interface-font);
-  font-size: 0.75rem;
+  font-size: 0.78125rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .soundfont-chevron {
@@ -954,6 +934,8 @@ select:focus-visible {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .soundfont-button[aria-expanded="true"] .soundfont-chevron {
@@ -967,11 +949,10 @@ select:focus-visible {
   z-index: 5;
   width: min(17rem, calc(100% - 2rem));
   padding: 0.25rem;
-  border: 1.5px solid var(--border);
-  border-radius: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
   background: var(--surface-raised);
-  box-shadow: 0 0.75rem 1.75rem
-    color-mix(in oklch, var(--surface-base), transparent 45%);
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.16);
 }
 
 .soundfont-menu[hidden] {
@@ -986,7 +967,7 @@ select:focus-visible {
   align-items: center;
   padding: 0.5rem 2rem 0.5rem 0.625rem;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-inner);
   color: var(--text);
   background: transparent;
   cursor: pointer;
@@ -1002,7 +983,7 @@ select:focus-visible {
   position: absolute;
   right: 0.625rem;
   content: "✓";
-  color: var(--focus);
+  color: var(--accent);
   font-weight: 700;
 }
 
@@ -1012,16 +993,18 @@ select:focus-visible {
   bottom: calc(var(--transport-height) + var(--space-md));
   max-width: min(28rem, calc(100% - 2rem));
   padding: var(--space-md) var(--space-lg);
-  border: 1.5px solid var(--border);
-  border-radius: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
   background: var(--surface-raised);
   color: var(--text);
-  box-shadow: 0 0.5rem 1.25rem color-mix(in oklch, var(--surface-base), transparent 55%);
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.16);
 }
 
 .status-toast[hidden] {
   display: none;
 }
+
+/* -------------------------------------------------------- Narrower players */
 
 @container cp-midi-player (max-width: 52rem) {
   .app-shell {
@@ -1029,52 +1012,37 @@ select:focus-visible {
   }
 
   .track-row {
-    min-height: 6rem;
-    padding: 0;
+    column-gap: 0.625rem;
+    padding-inline: var(--space-md);
   }
 
-  .track-cover,
-  .track-cover {
-    height: 6rem;
-  }
-
-  .track-cover-art {
-    width: 100%;
-  }
-
-  .track-cover .track-name {
-    font-size: 0.75rem;
-  }
-
-  .position-readout {
-    font-size: 0.6875rem;
+  .track-volume-slider {
+    width: 3rem;
   }
 
   .transport {
     grid-template-columns: auto auto minmax(5rem, 1fr) auto auto;
-    gap: var(--space-sm);
-    padding-inline: var(--space-sm);
+    gap: 0.625rem;
+    padding-inline: var(--space-md);
   }
 
   .transport[data-soundfont-menu="off"] {
     grid-template-columns: auto auto minmax(5rem, 1fr) auto;
   }
 
-  .export-button {
-    width: 2.25rem;
+  .time-readout {
+    font-size: 1rem;
+  }
+
+  .export-button,
+  .soundfont-button {
+    width: 2.125rem;
     justify-content: center;
     padding: 0;
   }
 
   .export-button span {
     display: none;
-  }
-
-  .soundfont-button {
-    width: 2.25rem;
-    height: 2rem;
-    justify-content: center;
-    padding: 0;
   }
 
   .soundfont-title-full,
@@ -1088,15 +1056,69 @@ select:focus-visible {
   }
 }
 
-/* Narrow players keep every control and shrink them instead. */
+/* Narrow players keep every control: the view tools get a row of their own and
+   each track stacks its controls in three short lines. */
 @container cp-midi-player (max-width: 38rem) {
   .app-shell {
     --track-rail: 8.5rem;
+    --heading-height: 2rem;
+    --transport-height: 3.5rem;
+    --canvas-label-size: 10px;
+    grid-template:
+      "tools tools" auto
+      "tracks roll" minmax(0, 1fr)
+      "transport transport" var(--transport-height)
+      / var(--track-rail) minmax(0, 1fr);
   }
 
-  .track-row {
-    --track-controls-reserve: 3.75rem;
-    padding: 0;
+  .view-tools {
+    position: static;
+    grid-area: tools;
+    height: auto;
+    display: flex;
+    justify-content: space-between;
+    gap: 0.375rem;
+    padding: 0.375rem var(--space-sm);
+    background: var(--surface-raised);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .view-mode-switch,
+  .view-zoom {
+    margin: 0;
+  }
+
+  .view-zoom {
+    gap: 0.25rem;
+  }
+
+  .view-mode-button {
+    height: 1.625rem;
+    padding: 0 0.625rem;
+    font-size: 0.75rem;
+  }
+
+  .zoom-buttons button,
+  .zoom-buttons #zoom-out,
+  .zoom-buttons #zoom-in {
+    min-width: 1.625rem;
+    height: 1.625rem;
+    font-size: 0.75rem;
+  }
+
+  .zoom-buttons #zoom-out,
+  .zoom-buttons #zoom-in {
+    width: 1.625rem;
+  }
+
+  .track-height-control {
+    height: 1.875rem;
+    gap: 0.375rem;
+    padding: 0 var(--space-sm);
+  }
+
+  .track-height-control input {
+    width: 2.5rem;
   }
 
   .section-heading {
@@ -1104,80 +1126,84 @@ select:focus-visible {
   }
 
   .section-heading h1 {
-    font-size: 0.5625rem;
+    font-size: 0.75rem;
   }
 
-  .track-cover {
-    height: 4.75rem;
+  .track-row,
+  .app-shell[data-view-mode="arrangement"] .track-row {
+    --tile-size: 1.5rem;
+    grid-template-columns: var(--tile-size) auto minmax(0, 1fr);
+    grid-template-areas:
+      "tile name name"
+      "mix mix volume"
+      "meta meta meta";
+    column-gap: 0.375rem;
+    row-gap: 0.3125rem;
+    padding: 0 var(--space-sm);
   }
 
-  /* A narrow rail would letterbox the 2:1 artwork; fill the row height instead. */
-  .track-cover-art {
-    left: 50%;
-    width: auto;
-    height: 100%;
-    transform: translate(-50%, -50%);
+  .track-tile {
+    border-radius: var(--radius-inner);
   }
 
-  .track-cover-number {
-    top: 0.375rem;
+  .track-icon {
+    stroke-width: 2;
   }
 
-  .track-cover .track-name {
-    top: auto;
-    bottom: 1.35rem;
-    right: var(--track-controls-reserve);
-    font-size: 0.8125rem;
+  .track-name {
+    font-size: 0.78125rem;
   }
 
-  /* The instrument menu becomes a full-width line under the name. */
-  .track-copy {
-    left: 0.5rem;
-    right: 0.5rem;
-    bottom: 0.2rem;
+  .track-mix-buttons {
+    justify-self: start;
+    gap: 2px;
+  }
+
+  .track-mix-button {
+    width: 1.625rem;
+    height: 1.375rem;
+    font-size: 0.6875rem;
+  }
+
+  .track-volume {
+    justify-self: stretch;
+  }
+
+  .track-volume-slider {
+    width: 100%;
+  }
+
+  .track-volume-value {
+    display: none;
   }
 
   .track-meta {
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
   }
 
   /* iOS zooms the page when a control under 16px gets focus, so render the menu at
      16px and scale it down visually. */
   .track-preset-select {
-    width: 160%;
+    width: 145.5%;
     height: 1.6rem;
     font-size: 16px;
     line-height: 1.6rem;
-    transform: scale(0.625);
+    transform: scale(0.6875);
     transform-origin: left center;
-    margin-block: -0.3rem;
+    margin-block: -0.25rem;
   }
 
-  .track-state {
-    right: 0.5rem;
-  }
-
-  .track-mix-buttons {
-    grid-template-columns: repeat(2, 1.5rem);
-  }
-
-  .track-mix-button {
-    width: 1.5rem;
-    min-width: 1.5rem;
-  }
-
-  .track-volume {
-    width: 2.5rem;
-    margin-top: 0.125rem;
-  }
-
-  .track-volume-header {
-    font-size: 0.5rem;
+  /* Lanes too short for three lines drop the instrument line. */
+  @container track-row (max-height: 4.75rem) {
+    .track-copy {
+      display: none;
+    }
   }
 
   .transport {
     grid-template-columns: auto auto minmax(3rem, 1fr) auto auto;
     gap: var(--space-sm);
+    padding-inline: var(--space-sm);
   }
 
   .transport[data-soundfont-menu="off"] {
@@ -1188,43 +1214,25 @@ select:focus-visible {
     gap: 0.375rem;
   }
 
-  .time-group {
-    gap: var(--space-sm);
-  }
-
-  .time-readout {
-    font-size: 0.75rem;
-  }
-
-  .position-readout {
-    font-size: 0.625rem;
-  }
-
-  .view-tools button {
-    min-width: 1.4rem;
-    height: 1.5rem;
-    font-size: 0.625rem;
-  }
-
-  .view-tools .view-mode-button {
-    padding-inline: 0.3rem;
-  }
-
-  .track-height-control input {
-    width: 2.5rem;
-  }
-}
-
-/* Phone-sized players keep one transport line: the time and bar position stack and
-   the position slider gets whatever width is left. */
-@container cp-midi-player (max-width: 30rem) {
-  .transport {
-    gap: 0.375rem;
-    padding-inline: 0.375rem;
-  }
-
-  .transport-cluster {
+  .transport-buttons {
     gap: 0.25rem;
+  }
+
+  .transport-button {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .transport-button.primary {
+    width: 2.375rem;
+    height: 2.375rem;
+  }
+
+  .transport-follow-toggle {
+    height: 1.75rem;
+    gap: 0.375rem;
+    padding: 0 var(--space-sm);
+    font-size: 0.6875rem;
   }
 
   .time-group {
@@ -1234,119 +1242,34 @@ select:focus-visible {
     line-height: 1.15;
   }
 
+  .time-readout {
+    font-size: 0.75rem;
+  }
+
+  .position-readout {
+    font-size: 0.65625rem;
+  }
+
   .scrubber {
     min-width: 2rem;
   }
 
-  .transport-button {
+  .export-button,
+  .soundfont-button {
     width: 2rem;
     height: 2rem;
   }
+}
 
-  .transport-follow-toggle {
-    height: 2rem;
-    gap: 0.3rem;
-    padding: 0 0.4rem;
-  }
-
-  /* The view tools must fit over the canvas, which is what is left of the rail. */
-  .view-tools {
-    top: 0.25rem;
-    right: 0.25rem;
-    max-width: calc(100% - 0.5rem);
-  }
-
-  .view-tools button {
-    min-width: 1.15rem;
-    height: 1.4rem;
-  }
-
-  .view-tools .view-mode-button {
-    padding-inline: 0.2rem;
-  }
-
-  .track-height-control {
-    gap: 0.15rem;
-    padding-inline: 0.2rem;
-  }
-
-  .track-height-control input {
-    width: 1.75rem;
-  }
-
-  .app-shell {
-    --canvas-label-size: 8px;
-  }
-
-  /* One type size for every label in the player on phones. */
-  .app-shell :is(
-      .section-heading h1,
-      .track-count,
-      .track-cover-number,
-      .track-name,
-      .track-meta,
-      .track-mix-button,
-      .track-volume-header,
-      .time-readout,
-      .position-readout,
-      .transport-follow-toggle,
-      .view-tools button
-    ) {
-    font-size: 0.5rem;
-  }
+@container cp-midi-player (max-width: 30rem) {
   .app-shell {
     --track-rail: 7.75rem;
   }
 
-  .section-heading h1,
-
-
-  .track-cover .track-name {
-    bottom: 1rem;
+  .transport {
+    gap: 0.375rem;
+    padding-inline: 0.375rem;
   }
-
-
-  .track-preset-select {
-    width: 200%;
-    transform: scale(0.5);
-  }
-
-  .track-mix-buttons {
-    grid-template-columns: repeat(2, 1.125rem);
-  }
-
-  .track-mix-button {
-    width: 1.125rem;
-    min-width: 1.125rem;
-    height: 1.125rem;
-    min-height: 1.125rem;
-  }
-
-  .track-volume {
-    width: 2.5rem;
-  }
-
-
-  .app-shell {
-    --transport-height: 2.75rem;
-  }
-
-  .transport-button {
-    width: 1.75rem;
-    height: 1.75rem;
-  }
-
-  .transport-follow-toggle {
-    height: 1.75rem;
-  }
-
-  .export-button,
-  .soundfont-button {
-    height: 1.75rem;
-  }
-
-
-
 }
 
 @media (prefers-reduced-motion: reduce) {

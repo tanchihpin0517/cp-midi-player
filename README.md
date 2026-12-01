@@ -9,7 +9,7 @@ Play MIDI and audio in your browser, just like in your DAW.
 
 <p align="center">
   <a href="https://tanchihpin0517.github.io/cp-midi-player/">
-    <img src="docs/player-modern-five-tracks.png" alt="Five-track MIDI player with modern instrument artwork, notes, and mute, solo and volume controls">
+    <img src="docs/player-modern-five-tracks.png" alt="Five-track MIDI player with instrument icons, notes, and mute, solo and volume controls">
   </a><br>
   <sub>(Click the image to try the live demo.)</sub>
 </p>
@@ -52,7 +52,7 @@ import "cp-midi-player"; // registers <cp-midi-player>
 ```
 
 The package has no runtime dependencies. With a bundler (Vite, webpack,
-esbuild), the player loads its worklet, SoundFont, artwork and font from the
+esbuild), the player loads its worklet, SoundFont and font from the
 same version on jsDelivr. To serve them yourself, see
 [Self-hosting](#self-hosting).
 

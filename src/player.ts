@@ -29,6 +29,7 @@ import {
   getInstrumentThumbnailIndex,
   resolveInstrumentFamily
 } from "./instrument-thumbnails";
+import { getInstrumentIconSvg } from "./instrument-icons";
 import { getActiveNotesAtTime } from "./note-chase";
 import { getGMProgramFamily } from "./gm-programs";
 import { ticksToMeasures, signatureAtTick } from "./musical-time";
@@ -191,11 +192,14 @@ type AudioTrackModel = {
   sourceBufferOffset: number;
 };
 
-const AUDIO_TRACK_RGB = ["143, 152, 166", "179, 154, 114", "127, 163, 155", "168, 143, 176"];
+/** Recordings get quieter tones than MIDI families: slate, sand, sage, mauve. */
+const AUDIO_TRACK_RGB = ["110, 124, 148", "160, 133, 90", "95, 148, 136", "142, 122, 166"];
 const WAVEFORM_BINS_PER_SECOND = 40;
 const AUDIO_DECODE_SAMPLE_RATE = 44_100;
 /** Muted tracks keep their notes on screen at this fraction of normal opacity. */
 const MUTED_NOTE_ALPHA = 0.22;
+/** Each arrangement lane is washed in its track's color at this opacity. */
+const LANE_TINT_ALPHA = 0.06;
 
 type SoundFontState = "missing" | "loading" | "ready" | "error";
 
@@ -430,55 +434,64 @@ function renderApplication(): void {
         <div class="canvas-scroll" id="canvas-scroll">
           <canvas id="piano-roll" tabindex="0" aria-label="Multi-track MIDI piano roll. Click a note to restart it, or click empty space to seek."></canvas>
         </div>
-        <div class="view-tools" aria-label="MIDI view controls">
-          <div class="view-mode-switch" role="group" aria-label="MIDI view mode">
-            <button id="view-piano-roll" class="view-mode-button" type="button" aria-pressed="${viewMode === "piano-roll"}" title="Piano roll view">Roll</button>
-            <button id="view-arrangement" class="view-mode-button" type="button" aria-pressed="${viewMode === "arrangement"}" title="Track arrangement view">Tracks</button>
-          </div>
-          <label class="track-height-control" id="view-height-control" title="Vertical scale">
-            <span aria-hidden="true">↕</span>
-            <input id="view-height" type="range" min="6" max="24" step="1" value="${pianoRollRowHeight}" aria-label="Piano roll row height">
-          </label>
-          <span class="view-tools-divider" aria-hidden="true"></span>
-          <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
-          <button id="fit-view" type="button" aria-label="Fit full MIDI">Fit</button>
-          <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
-        </div>
       </section>
+      <div class="view-tools" role="group" aria-label="MIDI view controls">
+        <div class="view-mode-switch" role="group" aria-label="MIDI view mode">
+          <button id="view-arrangement" class="view-mode-button" type="button" aria-pressed="${viewMode === "arrangement"}" title="Track arrangement view">Tracks</button>
+          <button id="view-piano-roll" class="view-mode-button" type="button" aria-pressed="${viewMode === "piano-roll"}" title="Piano roll view">Roll</button>
+        </div>
+        <div class="view-zoom">
+          <label class="track-height-control" id="view-height-control" title="Vertical scale">
+            <svg class="view-tools-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 2.5v11M5.5 5 8 2.5 10.5 5M5.5 11 8 13.5l2.5-2.5"/>
+            </svg>
+            <input class="range-input" id="view-height" type="range" min="6" max="24" step="1" value="${pianoRollRowHeight}" aria-label="Piano roll row height">
+          </label>
+          <div class="zoom-buttons" role="group" aria-label="Zoom">
+            <button id="zoom-out" type="button" aria-label="Zoom out">
+              <svg class="view-tools-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg>
+            </button>
+            <button id="fit-view" type="button" aria-label="Fit full MIDI">Fit</button>
+            <button id="zoom-in" type="button" aria-label="Zoom in">
+              <svg class="view-tools-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
       <footer class="transport" aria-label="MIDI transport">
         <div class="transport-cluster">
           <div class="transport-buttons">
             <button class="transport-button" id="go-start" type="button" aria-label="Go to start" title="Go to start">
               <svg class="transport-icon" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M3.25 2.5v11M12.75 3.25 6.5 8l6.25 4.75"/>
+                <path d="M4 3.25v9.5M12.25 3.75 6.5 8l5.75 4.25z"/>
               </svg>
             </button>
             <button class="transport-button primary" id="play" type="button" aria-label="Play" title="Play (Space)">
               <svg class="transport-icon transport-icon-fill" id="play-icon" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M4.25 2.75 13 8l-8.75 5.25z"/>
+                <path d="M5 3.35v9.3a.75.75 0 0 0 1.14.64l7.4-4.65a.75.75 0 0 0 0-1.28l-7.4-4.65A.75.75 0 0 0 5 3.35z"/>
               </svg>
               <svg class="transport-icon transport-icon-fill" id="pause-icon" viewBox="0 0 16 16" aria-hidden="true" hidden>
-                <rect x="3.5" y="2.75" width="3.25" height="10.5"/>
-                <rect x="9.25" y="2.75" width="3.25" height="10.5"/>
+                <rect x="4" y="3" width="2.75" height="10" rx="0.75"/>
+                <rect x="9.25" y="3" width="2.75" height="10" rx="0.75"/>
               </svg>
             </button>
             <button class="transport-button" id="stop" type="button" aria-label="Stop" title="Stop">
               <svg class="transport-icon transport-icon-fill" viewBox="0 0 16 16" aria-hidden="true">
-                <rect x="3.25" y="3.25" width="9.5" height="9.5"/>
+                <rect x="3.75" y="3.75" width="8.5" height="8.5" rx="1.5"/>
               </svg>
             </button>
           </div>
-          <span class="transport-divider" aria-hidden="true"></span>
-          <button class="transport-follow-toggle" id="follow-playhead" type="button" aria-pressed="${followPlayhead}">
+          <button class="transport-follow-toggle" id="follow-playhead" type="button" aria-pressed="${followPlayhead}" title="Keep the playhead in view">
+            <span class="transport-follow-dot" aria-hidden="true"></span>
             <span>Follow</span>
-            <span class="transport-follow-state" id="follow-playhead-state">${followPlayhead ? "On" : "Off"}</span>
+            <span class="visually-hidden" id="follow-playhead-state">${followPlayhead ? "On" : "Off"}</span>
           </button>
         </div>
         <div class="time-group" aria-live="off">
           <span class="time-readout" id="time-readout">00:00.000</span>
           <span class="position-readout" id="position-readout">1.1.000</span>
         </div>
-        <input class="scrubber" id="scrubber" type="range" min="0" max="${midiDocument.duration}" value="0" step="0.001" aria-label="Playback position">
+        <input class="scrubber range-input" id="scrubber" type="range" min="0" max="${midiDocument.duration}" value="0" step="0.001" aria-label="Playback position">
         <button class="export-button" id="export-audio" type="button" title="Export the audible tracks and current volumes as WAV">
           <svg class="transport-icon" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M8 2.5v7M5.25 7.25 8 10l2.75-2.75M3 12.5h10"/>
@@ -558,6 +571,7 @@ function bindApplication(): void {
   playButton.addEventListener("click", () => void togglePlayback());
   followPlayheadButton.addEventListener("click", toggleFollowPlayhead);
   scrubber.addEventListener("input", () => {
+    syncRangeFill(scrubber);
     const targetTime = Number(scrubber.value);
     const nextView = centerViewWindow(
       targetTime,
@@ -577,6 +591,7 @@ function bindApplication(): void {
     setViewMode("arrangement");
   });
   viewHeightSlider.addEventListener("input", () => {
+    syncRangeFill(viewHeightSlider);
     if (viewMode === "arrangement") {
       arrangementTrackHeightManual = true;
       arrangementTrackHeight = clamp(
@@ -805,51 +820,28 @@ function renderTrackList(): void {
             track.isDrums
           )}"
           data-track-id="${escapeHtml(track.id)}"
+          data-empty="${track.notes.length === 0}"
           data-enabled="${isTrackAudible(track, anyTrackSoloed)}"
           data-muted="${!track.enabled}"
           data-solo="${track.solo}"
         >
-          <span
-            class="track-cover${track.notes.length === 0 ? " track-cover-empty" : ""}"
-          >
-            <span
-              class="track-cover-art"
-              data-family-index="${getInstrumentThumbnailIndex(
-                displayFamily,
-                track.isDrums
-              )}"
-              aria-hidden="true"
-            ></span>
-            <span class="track-cover-number">[${String(index + 1).padStart(2, "0")}]</span>
-            <span class="track-name" title="${escapeHtml(track.name)}">${escapeHtml(track.name)}</span>
-            <span class="track-copy">
-              ${renderTrackMeta(track, index)}
-            </span>
+          <span class="track-tile">${getInstrumentIconSvg(
+            getInstrumentThumbnailIndex(displayFamily, track.isDrums)
+          )}</span>
+          <span class="track-name" title="${escapeHtml(track.name)}">${escapeHtml(track.name)}</span>
+          ${renderTrackMixButtons(track, track.name)}
+          <span class="track-copy">
+            ${renderTrackMeta(track, index)}
           </span>
-          <span class="track-state">
-            <span class="track-mix-buttons" role="group" aria-label="${escapeHtml(track.name)} playback controls">
-              <button
-                class="track-mix-button track-mute"
-                type="button"
-                aria-pressed="${!track.enabled}"
-                aria-label="${track.enabled ? "Mute" : "Unmute"} ${escapeHtml(track.name)}"
-                title="${track.enabled ? "Mute" : "Unmute"} ${escapeHtml(track.name)}"
-              >M</button>
-              <button
-                class="track-mix-button track-solo"
-                type="button"
-                aria-pressed="${track.solo}"
-                aria-label="${track.solo ? "Unsolo" : "Solo"} ${escapeHtml(track.name)}"
-                title="${track.solo ? "Unsolo" : "Solo"} ${escapeHtml(track.name)}"
-              >S</button>
-            </span>
-            ${renderTrackVolume(track, index)}
-          </span>
+          ${renderTrackVolume(track, index)}
         </div>
       `;
     })
     .join("");
   list.scrollTop = previousScrollTop;
+  list
+    .querySelectorAll<HTMLInputElement>('input[type="range"]')
+    .forEach(syncRangeFill);
   paintAudioCovers();
 
   list.querySelectorAll<HTMLButtonElement>(".track-mute").forEach((button) => {
@@ -885,6 +877,7 @@ function renderTrackList(): void {
       const audioTrack = audioTracks.find((candidate) => candidate.id === trackId);
       if (audioTrack) {
         audioTrack.gain = clamp(Number(slider.value) / 100, 0, 1);
+        syncRangeFill(slider);
         const value = row?.querySelector<HTMLElement>(".track-volume-value");
         if (value) {
           value.textContent = String(Math.round(audioTrack.gain * 100));
@@ -1276,12 +1269,8 @@ function renderTrackVolume(track: TrackModel, index: number): string {
       data-boosted="${track.gain > 1}"
       title="Track volume: ${volumeDescription}"
     >
-      <span class="track-volume-header" aria-hidden="true">
-        <span>Vol</span>
-        <span class="track-volume-value" data-track-volume-value="${index}">${percent}</span>
-      </span>
       <input
-        class="track-volume-slider"
+        class="track-volume-slider range-input"
         data-track-volume="${index}"
         type="range"
         min="0"
@@ -1291,8 +1280,43 @@ function renderTrackVolume(track: TrackModel, index: number): string {
         aria-label="${escapeHtml(track.name)} volume"
         aria-valuetext="${volumeDescription}"
       >
+      <span class="track-volume-value" data-track-volume-value="${index}" aria-hidden="true">${percent}</span>
     </label>
   `;
+}
+
+function renderTrackMixButtons(
+  track: { enabled: boolean; solo: boolean },
+  label: string
+): string {
+  const name = escapeHtml(label);
+  return `
+    <span class="track-mix-buttons" role="group" aria-label="${name} playback controls">
+      <button
+        class="track-mix-button track-mute"
+        type="button"
+        aria-pressed="${!track.enabled}"
+        aria-label="${track.enabled ? "Mute" : "Unmute"} ${name}"
+        title="${track.enabled ? "Mute" : "Unmute"} ${name}"
+      >M</button>
+      <button
+        class="track-mix-button track-solo"
+        type="button"
+        aria-pressed="${track.solo}"
+        aria-label="${track.solo ? "Unsolo" : "Solo"} ${name}"
+        title="${track.solo ? "Unsolo" : "Solo"} ${name}"
+      >S</button>
+    </span>
+  `;
+}
+
+/** Range inputs draw their filled part from --fill, which CSS cannot derive itself. */
+function syncRangeFill(input: HTMLInputElement): void {
+  const min = Number(input.min) || 0;
+  const max = Number(input.max) || 100;
+  const value = Number(input.value);
+  const ratio = max > min ? clamp((value - min) / (max - min), 0, 1) : 0;
+  input.style.setProperty("--fill", `${(ratio * 100).toFixed(2)}%`);
 }
 
 function updateTrackVolumeControl(index: number): void {
@@ -1310,6 +1334,7 @@ function updateTrackVolumeControl(index: number): void {
   );
   if (slider) {
     slider.value = String(percent);
+    syncRangeFill(slider);
     slider.setAttribute("aria-valuetext", volumeDescription);
     slider.parentElement?.setAttribute(
       "title",
@@ -1885,6 +1910,7 @@ function updateViewMode(): void {
       ? arrangementTrackHeight
       : pianoRollRowHeight
   );
+  syncRangeFill(viewHeightSlider);
   viewHeightSlider.setAttribute(
     "aria-label",
     viewMode === "arrangement"
@@ -1916,6 +1942,7 @@ function updateCanvasSize(): void {
       );
       app.style.setProperty("--arrangement-track-height", `${arrangementTrackHeight}px`);
       viewHeightSlider.value = String(arrangementTrackHeight);
+      syncRangeFill(viewHeightSlider);
     }
     canvas.style.height = `${getArrangementCanvasHeight(
       tracks.length + audioTracks.length,
@@ -1933,10 +1960,8 @@ function updateCanvasSize(): void {
   }
 }
 
+/** The ruler is as tall as the rail's heading in both views, so the view tools fit on it. */
 function getCanvasHeaderHeight(): number {
-  if (viewMode !== "arrangement") {
-    return 28;
-  }
   return (
     app
       .querySelector<HTMLElement>(".section-heading")
@@ -1958,6 +1983,7 @@ function revealPlayhead(): void {
 
 function updateReadouts(): void {
   scrubber.value = String(playback.currentTime);
+  syncRangeFill(scrubber);
   timeReadout.textContent = formatTime(playback.currentTime);
   positionReadout.textContent = formatMusicalPosition(playback.currentTime);
 }
@@ -2028,8 +2054,11 @@ function renderCanvas(): void {
   const pianoKeyDark = styles.getPropertyValue("--piano-key-dark").trim();
   const pianoKeyBorder = styles.getPropertyValue("--piano-key-border").trim();
   const pianoKeyLabel = styles.getPropertyValue("--piano-key-label").trim();
+  // Canvas labels are bar numbers and note names: set them in the numeric font.
   const interfaceFont =
-    styles.getPropertyValue("--interface-font").trim() || "monospace";
+    styles.getPropertyValue("--mono-font").trim() ||
+    styles.getPropertyValue("--interface-font").trim() ||
+    "monospace";
   // Canvas labels follow the player's type size, which shrinks on narrow players.
   // Container queries style .app-shell, not #app, so read it there.
   const shell = app.querySelector<HTMLElement>(".app-shell");
@@ -2051,7 +2080,7 @@ function renderCanvas(): void {
     });
     return;
   }
-  const headerHeight = 28;
+  const headerHeight = getCanvasHeaderHeight();
   const keyboardWidth = 48;
   const gridWidth = Math.max(1, width - keyboardWidth);
   const gridHeight = Math.max(1, height - headerHeight);
@@ -2072,8 +2101,7 @@ function renderCanvas(): void {
     context.fillStyle = pianoKeyLight;
     context.fillRect(0, y, keyboardWidth, Math.max(1, rowHeight - 0.5));
     if (black) {
-      context.fillStyle =
-        "color-mix(in oklch, " + raised + ", " + background + " 45%)";
+      context.fillStyle = raised;
       context.fillRect(keyboardWidth, y, gridWidth, rowHeight);
       context.fillStyle = pianoKeyDark;
       context.fillRect(0, y, keyboardWidth * 0.62, Math.max(1, rowHeight - 0.5));
@@ -2152,25 +2180,6 @@ function renderCanvas(): void {
   }
   context.restore();
 
-  const playheadX =
-    keyboardWidth +
-    ((playback.currentTime - viewStart) / windowDuration) * gridWidth;
-  if (playheadX >= keyboardWidth && playheadX <= width) {
-    context.strokeStyle = playhead;
-    context.lineWidth = 1.5;
-    context.beginPath();
-    context.moveTo(playheadX, 0);
-    context.lineTo(playheadX, height);
-    context.stroke();
-    context.fillStyle = playhead;
-    context.beginPath();
-    context.moveTo(playheadX - 5, 0);
-    context.lineTo(playheadX + 5, 0);
-    context.lineTo(playheadX, 7);
-    context.closePath();
-    context.fill();
-  }
-
   context.strokeStyle = border;
   context.globalAlpha = 0.9;
   context.beginPath();
@@ -2180,6 +2189,29 @@ function renderCanvas(): void {
   context.lineTo(width, headerHeight);
   context.stroke();
   context.globalAlpha = 1;
+
+  const playheadX =
+    keyboardWidth +
+    ((playback.currentTime - viewStart) / windowDuration) * gridWidth;
+  if (playheadX >= keyboardWidth && playheadX <= width) {
+    drawPlayhead(context, playheadX, headerHeight, height, playhead);
+  }
+}
+
+/** A 2 px line through the lanes, hung from a small tab on the ruler's floor. */
+function drawPlayhead(
+  context: CanvasRenderingContext2D,
+  x: number,
+  headerHeight: number,
+  height: number,
+  color: string
+): void {
+  context.fillStyle = color;
+  context.fillRect(x - 1, headerHeight, 2, height - headerHeight);
+  const tabHeight = Math.min(12, headerHeight - 4);
+  context.beginPath();
+  context.roundRect(x - 5, headerHeight - tabHeight, 10, tabHeight, [2, 2, 5, 5]);
+  context.fill();
 }
 
 function renderArrangementCanvas(
@@ -2219,11 +2251,11 @@ function renderArrangementCanvas(
     const laneY =
       headerHeight + trackLaneIndex("midi", trackIndex) * arrangementTrackHeight;
     context.fillStyle = track.color;
-    context.globalAlpha = audibleTrackIds.has(track.id) ? 0.08 : 0.025;
+    context.globalAlpha = audibleTrackIds.has(track.id) ? LANE_TINT_ALPHA : LANE_TINT_ALPHA / 3;
     context.fillRect(0, laneY, width, arrangementTrackHeight);
     context.globalAlpha = 1;
     context.strokeStyle = border;
-    context.globalAlpha = 0.75;
+    context.globalAlpha = 1;
     context.beginPath();
     context.moveTo(0, laneY + arrangementTrackHeight - 0.5);
     context.lineTo(width, laneY + arrangementTrackHeight - 0.5);
@@ -2282,24 +2314,6 @@ function renderArrangementCanvas(
     interfaceFont
   });
 
-  const playheadX =
-    ((playback.currentTime - viewStart) / windowDuration) * width;
-  if (playheadX >= 0 && playheadX <= width) {
-    context.strokeStyle = playhead;
-    context.lineWidth = 1.5;
-    context.beginPath();
-    context.moveTo(playheadX, 0);
-    context.lineTo(playheadX, height);
-    context.stroke();
-    context.fillStyle = playhead;
-    context.beginPath();
-    context.moveTo(playheadX - 5, 0);
-    context.lineTo(playheadX + 5, 0);
-    context.lineTo(playheadX, 7);
-    context.closePath();
-    context.fill();
-  }
-
   context.strokeStyle = border;
   context.globalAlpha = 0.9;
   context.beginPath();
@@ -2307,6 +2321,12 @@ function renderArrangementCanvas(
   context.lineTo(width, headerHeight - 0.5);
   context.stroke();
   context.globalAlpha = 1;
+
+  const playheadX =
+    ((playback.currentTime - viewStart) / windowDuration) * width;
+  if (playheadX >= 0 && playheadX <= width) {
+    drawPlayhead(context, playheadX, headerHeight, height, playhead);
+  }
 }
 
 /** Solo is page-wide: soloing a recording silences unsoloed MIDI tracks and vice versa. */
@@ -2496,9 +2516,9 @@ function drawAudioLanes(
     const laneY = headerHeight + trackLaneIndex("audio", index) * arrangementTrackHeight;
     const isAudible = audible.has(track);
     context.fillStyle = track.color;
-    context.globalAlpha = isAudible ? 0.08 : 0.025;
+    context.globalAlpha = isAudible ? LANE_TINT_ALPHA : LANE_TINT_ALPHA / 3;
     context.fillRect(0, laneY, width, arrangementTrackHeight);
-    context.globalAlpha = 0.75;
+    context.globalAlpha = 1;
     context.strokeStyle = border;
     context.beginPath();
     context.moveTo(0, laneY + arrangementTrackHeight - 0.5);
@@ -2533,9 +2553,9 @@ function drawAudioLanes(
 }
 
 /**
- * Cover art for a recording, in the spirit of the instrument photos on MIDI rows:
- * a dark stage lit in the track's color with the recording's own waveform glowing
- * across it, so vocals, drums and bass look different at a glance.
+ * The tile for a recording, beside the instrument icons on MIDI rows: the
+ * recording's own waveform in the track's color, so vocals, drums and bass
+ * look different at a glance.
  */
 function paintAudioCovers(): void {
   for (const track of audioTracks) {
@@ -2562,47 +2582,27 @@ function paintAudioCover(canvas: HTMLCanvasElement, track: AudioTrackModel): voi
     return;
   }
   context.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const color = (alpha: number) => `rgba(${track.rgb}, ${alpha})`;
+  context.clearRect(0, 0, width, height);
+  // The tile behind the canvas carries the tint; the ink is the tile's icon color.
+  context.fillStyle = getComputedStyle(canvas).color || `rgb(${track.rgb})`;
 
-  context.fillStyle = "rgb(11, 14, 19)";
-  context.fillRect(0, 0, width, height);
-  const glow = context.createRadialGradient(
-    width * 0.68, height * 0.38, 0,
-    width * 0.68, height * 0.38, width * 0.62
-  );
-  glow.addColorStop(0, color(0.34));
-  glow.addColorStop(0.55, color(0.1));
-  glow.addColorStop(1, color(0));
-  context.fillStyle = glow;
-  context.fillRect(0, 0, width, height);
-
-  const centerY = height * 0.4;
-  const reach = height * 0.3;
+  const inset = Math.max(4, Math.round(width * 0.16));
+  const innerWidth = Math.max(1, width - inset * 2);
+  const centerY = height / 2;
+  const reach = Math.max(2, height / 2 - inset);
   const peaks = track.peaks;
   if (!peaks || peaks.length === 0) {
-    context.strokeStyle = color(0.45);
-    context.lineWidth = 1;
-    context.beginPath();
-    context.moveTo(0, centerY);
-    context.lineTo(width, centerY);
-    context.stroke();
+    context.fillRect(inset, centerY - 0.75, innerWidth, 1.5);
     return;
   }
 
   const barWidth = 2;
   const gap = 1.5;
-  const bars = Math.max(1, Math.floor(width / (barWidth + gap)));
+  const bars = Math.max(1, Math.floor((innerWidth + gap) / (barWidth + gap)));
   let loudest = 0;
   for (const value of peaks) {
     loudest = Math.max(loudest, value);
   }
-  const bar = context.createLinearGradient(0, centerY - reach, 0, centerY + reach);
-  bar.addColorStop(0, color(0.25));
-  bar.addColorStop(0.5, color(0.95));
-  bar.addColorStop(1, color(0.25));
-  context.fillStyle = bar;
-  context.shadowColor = color(0.7);
-  context.shadowBlur = 6;
   for (let index = 0; index < bars; index++) {
     const from = Math.floor((index / bars) * peaks.length);
     const to = Math.max(from + 1, Math.floor(((index + 1) / bars) * peaks.length));
@@ -2613,9 +2613,10 @@ function paintAudioCover(canvas: HTMLCanvasElement, track: AudioTrackModel): voi
     // Normalized with a gentle curve so quiet stems still read as shapes.
     const level = loudest > 0 ? Math.pow(peak / loudest, 0.7) : 0;
     const half = Math.max(0.75, level * reach);
-    context.fillRect(index * (barWidth + gap), centerY - half, barWidth, half * 2);
+    context.beginPath();
+    context.roundRect(inset + index * (barWidth + gap), centerY - half, barWidth, half * 2, 1);
+    context.fill();
   }
-  context.shadowBlur = 0;
 }
 
 function describeAudioTrack(track: AudioTrackModel): string {
@@ -2633,7 +2634,7 @@ function describeAudioTrack(track: AudioTrackModel): string {
 
 function renderAudioTrackRow(
   track: AudioTrackModel,
-  index: number,
+  _index: number,
   anyTrackSoloed: boolean
 ): string {
   const percent = Math.round(track.gain * 100);
@@ -2646,48 +2647,27 @@ function renderAudioTrackRow(
       data-muted="${!track.enabled}"
       data-solo="${track.solo}"
     >
-      <span class="track-cover track-cover-audio">
+      <span class="track-tile">
         <canvas class="track-audio-art" data-audio-art="${escapeHtml(track.id)}" aria-hidden="true"></canvas>
-        <span class="track-cover-number">[A${index + 1}]</span>
-        <span class="track-name" title="${escapeHtml(track.label)}">${escapeHtml(track.label)}</span>
-        <span class="track-copy">
-          <span class="track-meta">${describeAudioTrack(track)}</span>
-        </span>
       </span>
-      <span class="track-state">
-        <span class="track-mix-buttons" role="group" aria-label="${escapeHtml(track.label)} playback controls">
-          <button
-            class="track-mix-button track-mute"
-            type="button"
-            aria-pressed="${!track.enabled}"
-            aria-label="${track.enabled ? "Mute" : "Unmute"} ${escapeHtml(track.label)}"
-            title="${track.enabled ? "Mute" : "Unmute"} ${escapeHtml(track.label)}"
-          >M</button>
-          <button
-            class="track-mix-button track-solo"
-            type="button"
-            aria-pressed="${track.solo}"
-            aria-label="${track.solo ? "Unsolo" : "Solo"} ${escapeHtml(track.label)}"
-            title="${track.solo ? "Unsolo" : "Solo"} ${escapeHtml(track.label)}"
-          >S</button>
-        </span>
-        <label class="track-volume" data-boosted="false" title="Track volume: ${describeTrackVolume(track.gain)}">
-          <span class="track-volume-header" aria-hidden="true">
-            <span>Vol</span>
-            <span class="track-volume-value">${percent}</span>
-          </span>
-          <input
-            class="track-volume-slider"
-            type="range"
-            min="0"
-            max="100"
-            step="1"
-            value="${percent}"
-            aria-label="${escapeHtml(track.label)} volume"
-            aria-valuetext="${describeTrackVolume(track.gain)}"
-          >
-        </label>
+      <span class="track-name" title="${escapeHtml(track.label)}">${escapeHtml(track.label)}</span>
+      ${renderTrackMixButtons(track, track.label)}
+      <span class="track-copy">
+        <span class="track-meta">${describeAudioTrack(track)}</span>
       </span>
+      <label class="track-volume" data-boosted="false" title="Track volume: ${describeTrackVolume(track.gain)}">
+        <input
+          class="track-volume-slider range-input"
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          value="${percent}"
+          aria-label="${escapeHtml(track.label)} volume"
+          aria-valuetext="${describeTrackVolume(track.gain)}"
+        >
+        <span class="track-volume-value" aria-hidden="true">${percent}</span>
+      </label>
     </div>
   `;
 }

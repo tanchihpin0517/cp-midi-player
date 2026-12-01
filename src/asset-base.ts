@@ -1,7 +1,7 @@
 export const PACKAGE_NAME = "cp-midi-player";
 
 /**
- * Where the player finds its worklet, SoundFont, artwork and font.
+ * Where the player finds its worklet, SoundFont and font.
  *
  * When the script is itself a file from `dist/` (a self-hosted copy, or a CDN
  * URL that names the file), the assets sit next to it. Anything else, such as

@@ -47,24 +47,24 @@ type RgbColor = {
 };
 
 const familyColors: Record<string, RgbColor> = {
-  piano: { red: 78, green: 135, blue: 212 },
-  "chromatic percussion": { red: 211, green: 164, blue: 59 },
-  organ: { red: 164, green: 105, blue: 194 },
-  guitar: { red: 215, green: 154, blue: 52 },
-  bass: { red: 50, green: 166, blue: 151 },
-  strings: { red: 204, green: 91, blue: 150 },
-  ensemble: { red: 173, green: 111, blue: 188 },
-  brass: { red: 220, green: 112, blue: 47 },
-  reed: { red: 112, green: 167, blue: 65 },
-  pipe: { red: 58, green: 168, blue: 108 },
-  "synth lead": { red: 54, green: 155, blue: 202 },
-  "synth pad": { red: 113, green: 111, blue: 203 },
-  "synth effects": { red: 72, green: 135, blue: 188 },
-  world: { red: 164, green: 166, blue: 55 },
-  ethnic: { red: 164, green: 166, blue: 55 },
-  percussive: { red: 214, green: 86, blue: 69 },
-  percussion: { red: 214, green: 86, blue: 69 },
-  "sound effects": { red: 121, green: 139, blue: 163 }
+  piano: { red: 91, green: 131, blue: 232 },
+  "chromatic percussion": { red: 214, green: 166, blue: 38 },
+  organ: { red: 158, green: 104, blue: 214 },
+  guitar: { red: 224, green: 160, blue: 48 },
+  bass: { red: 47, green: 174, blue: 140 },
+  strings: { red: 214, green: 92, blue: 152 },
+  ensemble: { red: 155, green: 111, blue: 224 },
+  brass: { red: 230, green: 118, blue: 46 },
+  reed: { red: 110, green: 170, blue: 58 },
+  pipe: { red: 52, green: 170, blue: 110 },
+  "synth lead": { red: 40, green: 160, blue: 210 },
+  "synth pad": { red: 110, green: 108, blue: 220 },
+  "synth effects": { red: 70, green: 135, blue: 200 },
+  world: { red: 170, green: 165, blue: 50 },
+  ethnic: { red: 170, green: 165, blue: 50 },
+  percussive: { red: 232, green: 106, blue: 92 },
+  percussion: { red: 232, green: 106, blue: 92 },
+  "sound effects": { red: 120, green: 138, blue: 165 }
 };
 
 const lightnessVariants = [0, -12, 12];

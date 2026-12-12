@@ -136,3 +136,22 @@ test("viewer state keeps a collapsed track rail and ignores anything else", () =
   assert.equal(normalizeViewerState({ trackRailCollapsed: "yes" }).trackRailCollapsed, undefined);
   assert.equal(normalizeViewerState({}).trackRailCollapsed, undefined);
 });
+
+test("viewer state keeps pitch rows down to 1 px", () => {
+  assert.equal(normalizeViewerState({ pianoRollRowHeight: 2 }).pianoRollRowHeight, 2);
+  assert.equal(normalizeViewerState({ pianoRollRowHeight: 0 }).pianoRollRowHeight, 1);
+  assert.equal(normalizeViewerState({ pianoRollRowHeight: 40 }).pianoRollRowHeight, 24);
+});
+
+test("viewer state keeps the visitor's bar heights within range", () => {
+  const state = normalizeViewerState({ headingHeight: 30, transportHeight: 500 });
+  assert.equal(state.headingHeight, 30);
+  assert.equal(state.transportHeight, 96);
+  assert.equal(normalizeViewerState({}).headingHeight, undefined);
+  assert.equal(normalizeViewerState({ headingHeight: "tall" }).headingHeight, undefined);
+});
+
+test("viewer state remembers whether the visitor set the row height", () => {
+  assert.equal(normalizeViewerState({ pianoRollRowHeightManual: true }).pianoRollRowHeightManual, true);
+  assert.equal(normalizeViewerState({ pianoRollRowHeightManual: "yes" }).pianoRollRowHeightManual, undefined);
+});

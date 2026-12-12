@@ -23,7 +23,7 @@ class Events {
   emit(name) { for (const [id, callback] of [...this.callbacks]) if (id.startsWith(name)) callback(); }
 }
 class Element {
-  elements = new Map(); dataset = {}; style = { setProperty() {} };
+  elements = new Map(); dataset = {}; style = { setProperty() {}, removeProperty() {} };
   classList = { toggle() {}, add() {}, remove() {} };
   clientWidth = 800; clientHeight = 400;
   querySelector(key) {

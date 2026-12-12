@@ -135,5 +135,37 @@ test("track rail, piano keyboard and track height settings reach the player", as
     assert.equal(configs.at(-1).trackHeight, expected);
   }
   assert.ok(CpMidiPlayerElement.observedAttributes.includes("track-height"));
+
+  // Bar heights pass through from mount() and from the attributes.
+  mounted.push(mount(new Element(), { src: "song.mid", headingHeight: 28, transportHeight: 40 }));
+  assert.equal(configs.at(-1).headingHeight, 28);
+  assert.equal(configs.at(-1).transportHeight, 40);
+  for (const [value, expected] of [["30", 30], ["short", undefined], ["", undefined]]) {
+    const element = new CpMidiPlayerElement();
+    element.setAttribute("src", "song.mid");
+    element.setAttribute("heading-height", value);
+    element.setAttribute("transport-height", value);
+    element.connectedCallback();
+    mounted.push(element.player);
+    assert.equal(configs.at(-1).headingHeight, expected);
+    assert.equal(configs.at(-1).transportHeight, expected);
+  }
+  assert.ok(CpMidiPlayerElement.observedAttributes.includes("heading-height"));
+  assert.ok(CpMidiPlayerElement.observedAttributes.includes("transport-height"));
+
+  // The settings gear shows unless the page turns it off.
+  for (const [options, expected] of [[{}, true], [{ settingsPanel: false }, false]]) {
+    mounted.push(mount(new Element(), { src: "song.mid", ...options }));
+    assert.equal(configs.at(-1).settingsPanel, expected);
+  }
+  for (const [attributes, expected] of [[[], true], [["no-settings"], false]]) {
+    const element = new CpMidiPlayerElement();
+    element.setAttribute("src", "song.mid");
+    for (const name of attributes) element.setAttribute(name, "");
+    element.connectedCallback();
+    mounted.push(element.player);
+    assert.equal(configs.at(-1).settingsPanel, expected);
+  }
+  assert.ok(CpMidiPlayerElement.observedAttributes.includes("no-settings"));
   await Promise.resolve();
 });

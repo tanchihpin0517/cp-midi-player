@@ -9,8 +9,6 @@
   --space-xl: 1.5rem;
   --track-rail: 18.75rem;
   --arrangement-track-height: 88px;
-  --heading-height: 3rem;
-  --transport-height: 4rem;
   --radius: 6px;
   --radius-inner: 4px;
   --surface-base: #16181d;
@@ -31,7 +29,6 @@
   --range-thumb: #e8eaee;
   --piano-key-light: #cdd1d9;
   --piano-key-dark: #2a2e36;
-  --piano-key-label: #3a3f49;
   --mute-on: #e9b44c;
   --mute-on-text: #1a1b20;
   --boost: #e9b44c;
@@ -221,7 +218,16 @@ select:focus-visible {
 
 /* ---------------------------------------------------------------- Layout */
 
+/* The page can set both bars (heading-height, transport-height; player.ts puts them
+   on #app). Controls shrink with their bar: each takes the smaller of its own size
+   and the bar's control size, which at the default heights is never the smaller. */
 .app-shell {
+  --heading-height: var(--cp-heading-height, 2.25rem); /* DEFAULT_HEADING_HEIGHT */
+  /* Two thirds of the bar: 24 px controls in the default 36 px, a third left as margin. */
+  --heading-control: clamp(1.25rem, var(--heading-height) * 2 / 3, 2rem);
+  --transport-bar: var(--cp-transport-height, 3rem); /* DEFAULT_TRANSPORT_HEIGHT */
+  --transport-control: clamp(1.5rem, var(--transport-bar) * 0.6875, 2.75rem);
+  --transport-height: var(--transport-bar);
   position: relative;
   width: 100%;
   height: 100%;
@@ -259,8 +265,8 @@ select:focus-visible {
 
 .rail-toggle {
   flex: none;
-  width: 1.75rem;
-  height: 1.75rem;
+  width: min(1.75rem, var(--heading-control));
+  height: min(1.75rem, var(--heading-control));
   display: grid;
   place-items: center;
   margin-left: -0.375rem;
@@ -592,7 +598,7 @@ select:focus-visible {
 }
 
 .view-mode-button {
-  height: 1.75rem;
+  height: min(1.75rem, var(--heading-control) - 4px);
   padding: 0 0.75rem;
   border: 0;
   border-radius: var(--radius-inner);
@@ -623,7 +629,7 @@ select:focus-visible {
 }
 
 .track-height-control {
-  height: 2rem;
+  height: min(2rem, var(--transport-control));
   display: flex;
   align-items: center;
   gap: var(--space-sm);
@@ -644,8 +650,8 @@ select:focus-visible {
 }
 
 .zoom-buttons button {
-  min-width: 1.75rem;
-  height: 1.75rem;
+  min-width: min(1.75rem, var(--transport-control) - 4px);
+  height: min(1.75rem, var(--transport-control) - 4px);
   display: grid;
   place-items: center;
   padding: 0 0.5rem;
@@ -661,7 +667,7 @@ select:focus-visible {
 
 .zoom-buttons #zoom-out,
 .zoom-buttons #zoom-in {
-  width: 1.75rem;
+  width: min(1.75rem, var(--transport-control) - 4px);
   padding: 0;
 }
 
@@ -682,9 +688,15 @@ select:focus-visible {
 
 /* ------------------------------------------------------------- Transport */
 
+/* One line at every width. When even the narrow layouts can't fit it, it scrolls
+   sideways (without a scrollbar, which would take its height) instead of spilling. */
 .transport {
   position: relative;
   grid-area: transport;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
   display: grid;
   grid-template-columns: auto 11.5rem minmax(6rem, 1fr) auto auto auto;
   grid-template-areas: "cluster time scrubber soundfont zoom export";
@@ -701,6 +713,10 @@ select:focus-visible {
   grid-template-areas: "cluster time scrubber zoom export";
 }
 
+.transport::-webkit-scrollbar {
+  display: none;
+}
+
 .transport-cluster {
   grid-area: cluster;
 }
@@ -713,8 +729,12 @@ select:focus-visible {
   grid-area: scrubber;
 }
 
-.export-button {
+/* Export and the settings gear share the last area. */
+.transport-actions {
   grid-area: export;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
 }
 
 .soundfont-button {
@@ -737,8 +757,8 @@ select:focus-visible {
 }
 
 .transport-button {
-  width: 2.25rem;
-  height: 2.25rem;
+  width: min(2.25rem, var(--transport-control));
+  height: min(2.25rem, var(--transport-control));
   display: grid;
   place-items: center;
   padding: 0;
@@ -750,8 +770,8 @@ select:focus-visible {
 }
 
 .transport-button.primary {
-  width: 2.75rem;
-  height: 2.75rem;
+  width: min(2.75rem, var(--transport-control));
+  height: min(2.75rem, var(--transport-control));
   border-radius: calc(var(--radius) + 2px);
   background: var(--accent);
   color: var(--accent-text);
@@ -776,8 +796,8 @@ select:focus-visible {
 
 .transport-icon {
   display: block;
-  width: 1rem;
-  height: 1rem;
+  width: min(1rem, var(--transport-control) * 0.6);
+  height: min(1rem, var(--transport-control) * 0.6);
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
@@ -786,8 +806,8 @@ select:focus-visible {
 }
 
 .transport-button.primary .transport-icon {
-  width: 1.125rem;
-  height: 1.125rem;
+  width: min(1.125rem, var(--transport-control) * 0.6);
+  height: min(1.125rem, var(--transport-control) * 0.6);
 }
 
 .transport-icon[hidden] {
@@ -800,7 +820,7 @@ select:focus-visible {
 }
 
 .transport-follow-toggle {
-  height: 2rem;
+  height: min(2rem, var(--transport-control));
   display: flex;
   align-items: center;
   gap: var(--space-sm);
@@ -850,7 +870,7 @@ select:focus-visible {
 }
 
 .time-readout {
-  font-size: 1.125rem;
+  font-size: min(1.125rem, var(--transport-control) * 0.65);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -878,8 +898,9 @@ select:focus-visible {
 }
 
 .export-button,
+.settings-button,
 .soundfont-button {
-  height: 2.125rem;
+  height: min(2.125rem, var(--transport-control));
   display: inline-flex;
   align-items: center;
   gap: var(--space-sm);
@@ -891,14 +912,17 @@ select:focus-visible {
   white-space: nowrap;
 }
 
-/* Export is an icon; its label stays for screen readers and the tooltip. */
-.export-button {
-  width: 2.125rem;
+/* Export and settings are icons; their labels stay for screen readers and the tooltip. */
+.export-button,
+.settings-button {
+  width: min(2.125rem, var(--transport-control));
   justify-content: center;
   padding: 0;
 }
 
 .export-button:hover:not(:disabled),
+.settings-button:hover,
+.settings-button[aria-expanded="true"],
 .soundfont-button:hover {
   border-color: var(--accent);
 }
@@ -966,10 +990,11 @@ select:focus-visible {
   transform: rotate(180deg);
 }
 
+/* In the shell, not the transport, so a transport that scrolls doesn't clip it. */
 .soundfont-menu {
   position: absolute;
   right: var(--space-md);
-  bottom: calc(100% + var(--space-sm));
+  bottom: calc(var(--transport-height) + var(--space-sm));
   z-index: 5;
   width: min(17rem, calc(100% - 2rem));
   padding: 0.25rem;
@@ -1028,6 +1053,84 @@ select:focus-visible {
   display: none;
 }
 
+/* Display settings open above the transport's right end. In a short player the
+   panel stops below the top and scrolls. */
+.settings-panel {
+  position: absolute;
+  right: var(--space-md);
+  bottom: calc(var(--transport-height) + var(--space-sm));
+  z-index: 5;
+  width: min(18rem, calc(100% - 2 * var(--space-md)));
+  max-height: calc(100% - var(--transport-height) - 2 * var(--space-sm));
+  overflow-y: auto;
+  padding: 0 var(--space-md) var(--space-sm);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.16);
+}
+
+.settings-panel[hidden] {
+  display: none;
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  height: 2.25rem;
+  margin-bottom: 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-header h2 {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.settings-reset {
+  height: 1.5rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-inner);
+  background: var(--surface-base);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 0.71875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.settings-reset:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.settings-reset:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.settings-row {
+  display: grid;
+  grid-template-columns: 6.25rem minmax(0, 1fr) 2.75rem;
+  align-items: center;
+  gap: var(--space-sm);
+  height: 2rem;
+  font-size: 0.75rem;
+}
+
+.settings-row output {
+  color: var(--text-muted);
+  font-family: var(--mono-font);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 /* -------------------------------------------------------- Narrower players */
 
 @container cp-midi-player (max-width: 52rem) {
@@ -1055,7 +1158,7 @@ select:focus-visible {
   }
 
   .time-readout {
-    font-size: 1rem;
+    font-size: min(1rem, var(--transport-control) * 0.65);
   }
 
   .track-height-control input {
@@ -1063,7 +1166,7 @@ select:focus-visible {
   }
 
   .soundfont-button {
-    width: 2.125rem;
+    width: min(2.125rem, var(--transport-control));
     justify-content: center;
     padding: 0;
   }
@@ -1079,61 +1182,33 @@ select:focus-visible {
   }
 }
 
-/* Below 44rem the transport takes two lines: playback on top, then the position
-   slider, the view size and export. */
+/* The transport stays one line at every width, as tall as the page or the visitor
+   set it; below 44rem the position slider gives up most of its width. */
 @container cp-midi-player (max-width: 44rem) {
-  .app-shell {
-    --transport-height: 5.75rem;
+  .transport {
+    grid-template-columns: auto auto minmax(2.5rem, 1fr) auto auto auto;
+    gap: 0.5rem;
   }
 
-  /* Flex lines, unlike grid rows, don't share column widths, so the view size
-     group can't push the playback line wider. */
-  .transport,
   .transport[data-soundfont-menu="off"] {
-    display: flex;
-    flex-wrap: wrap;
-    align-content: center;
-    align-items: center;
-    column-gap: 0.625rem;
-    row-gap: 0;
-    padding-block: var(--space-sm);
+    grid-template-columns: auto auto minmax(2.5rem, 1fr) auto auto;
   }
 
-  /* A full-width spacer ends the first line. */
-  .transport::before {
-    order: 5;
-    flex-basis: 100%;
-    height: 0.375rem;
-    content: "";
-  }
-
-  .transport-cluster {
-    order: 1;
-  }
-
+  /* Time over position, never narrower than its text. */
   .time-group {
-    order: 2;
-    flex: 1 1 auto;
-    min-width: 0;
+    min-width: max-content;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    line-height: 1.15;
   }
 
-  .soundfont-button {
-    order: 3;
+  .time-readout {
+    font-size: min(0.8125rem, var(--transport-control) * 0.65);
   }
 
-  .scrubber {
-    order: 6;
-    flex: 1 1 0;
-    width: auto;
-    min-width: 3rem;
-  }
-
-  .view-zoom {
-    order: 7;
-  }
-
-  .export-button {
-    order: 8;
+  .position-readout {
+    font-size: 0.65625rem;
   }
 }
 
@@ -1142,7 +1217,6 @@ select:focus-visible {
 @container cp-midi-player (max-width: 38rem) {
   .app-shell {
     --track-rail: 8.5rem;
-    --heading-height: 2rem;
     --canvas-label-size: 10px;
   }
 
@@ -1152,8 +1226,8 @@ select:focus-visible {
   }
 
   .rail-toggle {
-    width: 1.5rem;
-    height: 1.5rem;
+    width: min(1.5rem, var(--heading-control));
+    height: min(1.5rem, var(--heading-control));
     margin-left: 0;
   }
 
@@ -1169,7 +1243,7 @@ select:focus-visible {
 
   .view-mode-button {
     flex: 1;
-    height: 1.5rem;
+    height: min(1.5rem, var(--heading-control) - 4px);
     padding: 0 0.375rem;
     font-size: 0.6875rem;
   }
@@ -1259,41 +1333,32 @@ select:focus-visible {
   }
 
   .transport-button {
-    width: 2rem;
-    height: 2rem;
+    width: min(2rem, var(--transport-control));
+    height: min(2rem, var(--transport-control));
   }
 
   .transport-button.primary {
-    width: 2.375rem;
-    height: 2.375rem;
+    width: min(2.375rem, var(--transport-control));
+    height: min(2.375rem, var(--transport-control));
   }
 
   .transport-follow-toggle {
-    height: 1.75rem;
+    height: min(1.75rem, var(--transport-control));
     gap: 0.375rem;
     padding: 0 var(--space-sm);
     font-size: 0.6875rem;
   }
 
-  .time-group {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
-    line-height: 1.15;
-  }
-
-  .time-readout {
-    font-size: 0.75rem;
-  }
-
-  .position-readout {
-    font-size: 0.65625rem;
-  }
 
   .export-button,
+  .settings-button,
   .soundfont-button {
-    width: 2rem;
-    height: 2rem;
+    width: min(2rem, var(--transport-control));
+    height: min(2rem, var(--transport-control));
+  }
+
+  .transport-actions {
+    gap: 0.25rem;
   }
 
   .view-zoom {
@@ -1301,7 +1366,7 @@ select:focus-visible {
   }
 
   .track-height-control {
-    height: 1.875rem;
+    height: min(1.875rem, var(--transport-control));
     gap: 0.375rem;
     padding: 0 var(--space-sm);
   }
@@ -1313,14 +1378,14 @@ select:focus-visible {
   .zoom-buttons button,
   .zoom-buttons #zoom-out,
   .zoom-buttons #zoom-in {
-    min-width: 1.625rem;
-    height: 1.625rem;
+    min-width: min(1.625rem, var(--transport-control) - 4px);
+    height: min(1.625rem, var(--transport-control) - 4px);
     font-size: 0.75rem;
   }
 
   .zoom-buttons #zoom-out,
   .zoom-buttons #zoom-in {
-    width: 1.625rem;
+    width: min(1.625rem, var(--transport-control) - 4px);
   }
 }
 
@@ -1333,6 +1398,62 @@ select:focus-visible {
   .transport[data-soundfont-menu="off"] {
     column-gap: 0.375rem;
     padding-inline: 0.375rem;
+  }
+}
+
+/* Then, as the player narrows: Follow keeps its dot (its label stays for screen
+   readers), the ↕ slider leaves when the settings panel has it, Go to start
+   leaves because Stop also returns to the start, the position slider leaves
+   because clicking the notes seeks too, and the buttons get smaller. Narrower
+   still, the transport scrolls sideways. */
+@container cp-midi-player (max-width: 44rem) {
+  .transport-follow-label {
+    display: none;
+  }
+
+  .transport-follow-toggle {
+    width: min(1.75rem, var(--transport-control));
+    justify-content: center;
+    padding: 0;
+  }
+}
+
+@container cp-midi-player (max-width: 40rem) {
+  .transport[data-settings="on"] .track-height-control {
+    display: none;
+  }
+}
+
+@container cp-midi-player (max-width: 34rem) {
+  #go-start {
+    display: none;
+  }
+}
+
+@container cp-midi-player (max-width: 26rem) {
+  .transport {
+    grid-template-columns: auto auto auto auto auto;
+    grid-template-areas: "cluster time soundfont zoom export";
+  }
+
+  .transport[data-soundfont-menu="off"] {
+    grid-template-columns: auto auto auto auto;
+    grid-template-areas: "cluster time zoom export";
+  }
+
+  .scrubber {
+    display: none;
+  }
+}
+
+@container cp-midi-player (max-width: 24rem) {
+  .app-shell {
+    --transport-control: clamp(1.5rem, var(--transport-bar) * 0.6875, 2rem);
+  }
+
+  .transport,
+  .transport[data-soundfont-menu="off"] {
+    column-gap: 0.25rem;
   }
 }
 

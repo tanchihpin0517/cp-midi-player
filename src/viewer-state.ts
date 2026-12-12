@@ -1,3 +1,8 @@
+import {
+  clampBarHeight,
+  HEADING_HEIGHT_RANGE,
+  TRANSPORT_HEIGHT_RANGE
+} from "./bar-heights.ts";
 import { MAX_TRACK_GAIN } from "./track-mixer.ts";
 import {
   normalizeTrackPreset,
@@ -20,12 +25,20 @@ export type PersistedViewerState = {
   arrangementTrackHeight: number;
   arrangementTrackHeightManual: boolean;
   pianoRollRowHeight: number;
+  /** The visitor set the row height; otherwise rows fit the view. */
+  pianoRollRowHeightManual?: boolean;
+  /** Bar heights the visitor picked in the settings panel; unset follows the page. */
+  headingHeight?: number;
+  transportHeight?: number;
   trackRailCollapsed: boolean;
   tracks: Record<string, PersistedTrackState>;
 };
 
 export const DEFAULT_ARRANGEMENT_TRACK_HEIGHT = 88;
 export const DEFAULT_PIANO_ROLL_ROW_HEIGHT = 8;
+/** Pitch rows can shrink to 1 px, so the whole range fits a short player. */
+export const MIN_PIANO_ROLL_ROW_HEIGHT = 1;
+export const MAX_PIANO_ROLL_ROW_HEIGHT = 24;
 export const CURRENT_PRESET_DEFAULTS_VERSION = 2;
 
 export function normalizeViewerState(
@@ -93,9 +106,21 @@ export function normalizeViewerState(
         : undefined,
     pianoRollRowHeight: clampNumber(
       candidate.pianoRollRowHeight,
-      6,
-      24,
+      MIN_PIANO_ROLL_ROW_HEIGHT,
+      MAX_PIANO_ROLL_ROW_HEIGHT,
       DEFAULT_PIANO_ROLL_ROW_HEIGHT
+    ),
+    pianoRollRowHeightManual:
+      typeof candidate.pianoRollRowHeightManual === "boolean"
+        ? candidate.pianoRollRowHeightManual
+        : undefined,
+    headingHeight: clampBarHeight(
+      typeof candidate.headingHeight === "number" ? candidate.headingHeight : undefined,
+      HEADING_HEIGHT_RANGE
+    ),
+    transportHeight: clampBarHeight(
+      typeof candidate.transportHeight === "number" ? candidate.transportHeight : undefined,
+      TRANSPORT_HEIGHT_RANGE
     ),
     trackRailCollapsed:
       typeof candidate.trackRailCollapsed === "boolean"

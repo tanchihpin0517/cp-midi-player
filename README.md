@@ -79,17 +79,27 @@ track. Without it, recordings appear above all MIDI tracks.
 | `track-rail` | `open` (default); `collapsed` to its instrument icons, which visitors can still open; or `hidden`, which leaves out the track list and the Tracks/Roll switch |
 | `piano-keys` | draw a piano keyboard beside the pitch rows in the Roll view; off by default |
 | `track-height` | starting height of each track in px (52–180); without it tracks fit the player's height. Visitors can still change it |
+| `heading-height` | height of the top bar (the track list's heading and the ruler) in px (24–64); 36 by default. Its controls shrink to fit |
+| `transport-height` | height of the transport in px (32–96); 48 by default. Its controls shrink to fit, and it stays one line at every width |
 | `theme` | `light` or `dark`; follows the system setting when omitted |
 | `soundfont` | SF2, SF3 or DLS URL; defaults to GeneralUser GS |
 | `file-name` | name shown in messages and used for the exported WAV |
-| `persist-key` | remember mute, solo, volume, view and the collapsed track list per visitor in `localStorage` |
+| `persist-key` | remember mute, solo, volume, view, the collapsed track list and display settings per visitor in `localStorage` |
 | `no-preload` | defer SoundFont loading until first play; otherwise it preloads by default |
 | `preload` | retained for compatibility; preloading is now the default |
 | `asset-base` | folder holding the player's assets; see [Self-hosting](#self-hosting) |
 | `audio`, `audio-label`, `audio-offset` | one recording without a child element |
 | `no-export` | hide the Export WAV button |
+| `no-settings` | hide the gear button and its display settings |
 | `soundfont-menu` | show a SoundFont menu so visitors can load their own bank |
 | `no-exclusive` | keep playing when another player on the page starts |
+
+The gear button at the right end of the transport opens display settings:
+visitors can change the top bar, transport, track and Roll row heights there.
+**Reset to defaults** returns to the page's values (`heading-height`,
+`transport-height`, `track-height`), or the built-in sizes where the page set
+none; tracks and Roll rows then fit the player again. With `persist-key` the
+visitor's choices are remembered; the page's values are never saved as theirs.
 
 Set the player height with CSS: `cp-midi-player { height: 24rem; }`.
 Without a CSS height the player fits its tracks, up to 44 rem (64 rem when the

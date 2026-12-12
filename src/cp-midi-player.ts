@@ -1,6 +1,13 @@
 import playerStyles from "./player.css";
 import { downloadBuffer, type DownloadProgress } from "./download";
 import {
+  clampBarHeight,
+  DEFAULT_HEADING_HEIGHT,
+  DEFAULT_TRANSPORT_HEIGHT,
+  HEADING_HEIGHT_RANGE,
+  TRANSPORT_HEIGHT_RANGE
+} from "./bar-heights";
+import {
   createCpMidiPlayer,
   type AudioExportWriter,
   type AudioTrackSource,
@@ -51,6 +58,22 @@ export type MountOptions = {
    * fit the player's height (up to 88 px). Visitors can still change it.
    */
   trackHeight?: number;
+  /**
+   * Height of the top bar (the track list's heading and the ruler), 24–64 px.
+   * Without it 36 px. Its controls shrink to fit.
+   */
+  headingHeight?: number;
+  /**
+   * Height of the transport at the bottom, 32–96 px; without it 48 px. Its
+   * controls shrink to fit, and it stays one line at every width.
+   */
+  transportHeight?: number;
+  /**
+   * Show the gear button that opens display settings, where visitors change the
+   * bar, track and row heights and can reset them to this page's values.
+   * Default true.
+   */
+  settingsPanel?: boolean;
   /** Recordings (mix, stems) that play in step with the MIDI as extra mixer rows. */
   audioTracks?: readonly AudioTrackSource[];
 };
@@ -77,7 +100,6 @@ const webStyles = `
   --light-range-thumb: #ffffff;
   --light-piano-key-light: #ffffff;
   --light-piano-key-dark: #353a44;
-  --light-piano-key-label: #5d6470;
   --light-mute-on: #f0b43c;
   --light-mute-on-text: #3a2a05;
   --light-boost: #9a6700;
@@ -102,7 +124,6 @@ const webStyles = `
   --range-thumb: var(--light-range-thumb);
   --piano-key-light: var(--light-piano-key-light);
   --piano-key-dark: var(--light-piano-key-dark);
-  --piano-key-label: var(--light-piano-key-label);
   --mute-on: var(--light-mute-on);
   --mute-on-text: var(--light-mute-on-text);
   --boost: var(--light-boost);
@@ -129,7 +150,6 @@ const webStyles = `
     --range-thumb: var(--light-range-thumb);
     --piano-key-light: var(--light-piano-key-light);
     --piano-key-dark: var(--light-piano-key-dark);
-    --piano-key-label: var(--light-piano-key-label);
     --mute-on: var(--light-mute-on);
     --mute-on-text: var(--light-mute-on-text);
     --boost: var(--light-boost);
@@ -226,6 +246,9 @@ export function mount(target: HTMLElement, options: MountOptions): CpMidiPlayer 
     trackRail: options.trackRail,
     pianoKeys: options.pianoKeys === true,
     trackHeight: options.trackHeight,
+    headingHeight: options.headingHeight,
+    transportHeight: options.transportHeight,
+    settingsPanel: options.settingsPanel !== false,
     audioTracks: options.audioTracks?.map((track) => ({
       ...track,
       url: new URL(track.url, document.baseURI).href
@@ -278,7 +301,12 @@ export function mount(target: HTMLElement, options: MountOptions): CpMidiPlayer 
 
   // Fit to the height in use: the visitor's saved choice, else the page's track-height.
   void player.ready.then(() =>
-    fitHeightToTracks(target, player.trackCount, player.trackHeight)
+    fitHeightToTracks(target, player.trackCount, player.trackHeight, {
+      heading:
+        clampBarHeight(options.headingHeight, HEADING_HEIGHT_RANGE) ?? DEFAULT_HEADING_HEIGHT,
+      transport: clampBarHeight(options.transportHeight, TRANSPORT_HEIGHT_RANGE) ??
+        DEFAULT_TRANSPORT_HEIGHT
+    })
   );
   players.add(player);
   // The canvas is painted from CSS colors, so repaint it whenever the theme can change:
@@ -315,7 +343,8 @@ export function mount(target: HTMLElement, options: MountOptions): CpMidiPlayer 
 function fitHeightToTracks(
   target: HTMLElement,
   trackCount: number,
-  trackHeight?: number
+  trackHeight: number | undefined,
+  bars: { heading: number; transport: number }
 ): void {
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const lane =
@@ -323,13 +352,13 @@ function fitHeightToTracks(
       ? Math.min(180, Math.max(52, Math.round(trackHeight)))
       : 88;
   const maxHeight = (trackHeight !== undefined ? 64 : 44) * rem;
-  const content = 48 + Math.max(1, trackCount) * lane + 64;
+  const content = bars.heading + Math.max(1, trackCount) * lane + bars.transport;
   const height = Math.min(maxHeight, Math.max(14 * rem, content));
   target.style.setProperty("--cp-midi-player-fit-height", `${height}px`);
 }
 
-/** A track-height attribute in px; anything that is not a number is ignored. */
-function parseTrackHeight(value: string | null): number | undefined {
+/** A height attribute in px; anything that is not a number is ignored. */
+function parsePixels(value: string | null): number | undefined {
   if (value === null || value.trim() === "") return undefined;
   const height = Number(value);
   return Number.isFinite(height) ? height : undefined;
@@ -454,9 +483,12 @@ const OBSERVED = [
   "track-rail",
   "piano-keys",
   "track-height",
+  "heading-height",
+  "transport-height",
   "preload",
   "no-preload",
   "no-export",
+  "no-settings",
   "soundfont-menu",
   "no-exclusive",
   "asset-base"
@@ -587,7 +619,10 @@ export class CpMidiPlayerElement extends HTMLElement {
           ? trackRail
           : undefined,
       pianoKeys: this.hasAttribute("piano-keys"),
-      trackHeight: parseTrackHeight(this.getAttribute("track-height")),
+      trackHeight: parsePixels(this.getAttribute("track-height")),
+      headingHeight: parsePixels(this.getAttribute("heading-height")),
+      transportHeight: parsePixels(this.getAttribute("transport-height")),
+      settingsPanel: !this.hasAttribute("no-settings"),
       preloadSoundFont: !this.hasAttribute("no-preload"),
       wavExport: !this.hasAttribute("no-export"),
       soundFontMenu: this.hasAttribute("soundfont-menu"),

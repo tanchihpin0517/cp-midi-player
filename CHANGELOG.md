@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+- Pitch rows in the Roll view shrink to 1 px (down from 6 px), so a short player
+  can show the whole pitch range, like the Tracks view. Below 4 px the roll
+  keeps only the octave lines, without per-pitch shading.
+- Like tracks in the Tracks view, the Roll view's pitch rows fit the player by
+  default, so every pitch shows without scrolling. Moving the ↕ slider (or the
+  settings panel's) sets a height, which `persist-key` remembers; Reset fits
+  the rows again. When rows set shorter than the fit stretch to fill the view,
+  the settings panel shows the height drawn.
+- The Roll view no longer draws C labels (C3, C4, …), with or without the
+  piano keyboard: on short rows they covered the notes.
+- Add `heading-height` and `transport-height` (`headingHeight` and
+  `transportHeight` in `mount()`): the page sets the top bar, 24–64 px, and the
+  transport, 32–96 px, and their buttons and text shrink to fit.
+- The transport is 48 px tall by default (was 64 px) and the top bar 36 px (was
+  48 px, or 32 px on narrow players), with their buttons sized to match.
+- The transport stays one line, as tall as set, at every width; narrow players
+  no longer split it in two. As the player narrows, Follow keeps only its dot,
+  the ↕ slider leaves when the settings panel has it, Go to start leaves (Stop
+  also returns to the start), then the position slider (clicking the notes
+  seeks), and the buttons get smaller. If it still doesn't fit, it scrolls
+  sideways. The SoundFont menu now opens from the player, not the transport.
+- A gear button at the right end of the transport opens display settings, where
+  visitors change the top bar, transport, track and Roll row heights. **Reset to
+  defaults** returns to the page's values, or the built-in sizes where the page
+  set none. With `persist-key` the visitor's choices are remembered. Hide it
+  with `no-settings` (`settingsPanel: false` in `mount()`).
+
 ## 0.2.0
 
 - Redesign the player: cool neutral grays, 6 px corners, the system UI font for

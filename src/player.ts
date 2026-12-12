@@ -80,12 +80,21 @@ import {
 import {
   DEFAULT_ARRANGEMENT_TRACK_HEIGHT,
   DEFAULT_PIANO_ROLL_ROW_HEIGHT,
+  MIN_PIANO_ROLL_ROW_HEIGHT,
+  MAX_PIANO_ROLL_ROW_HEIGHT,
   CURRENT_PRESET_DEFAULTS_VERSION,
   collectViewerTrackState,
   normalizeViewerState,
   type PersistedViewerState,
   type ViewerMode
 } from "./viewer-state";
+import {
+  clampBarHeight,
+  DEFAULT_HEADING_HEIGHT,
+  DEFAULT_TRANSPORT_HEIGHT,
+  HEADING_HEIGHT_RANGE,
+  TRANSPORT_HEIGHT_RANGE
+} from "./bar-heights";
 
 export type SoundFontSource = {
   url: string;
@@ -152,6 +161,21 @@ export type PlayerConfig = {
    * player's height. A height the visitor picks (and saved state keeps) wins.
    */
   trackHeight?: number;
+  /**
+   * Height of the top bar (the rail's heading and the ruler), 24–64 px. Without it
+   * 36 px. Its controls shrink to fit.
+   */
+  headingHeight?: number;
+  /**
+   * Height of the transport, 32–96 px; without it 48 px. Its controls shrink to fit.
+   * It stays one line at every width.
+   */
+  transportHeight?: number;
+  /**
+   * A gear button in the transport opens display settings (bar heights, track and
+   * row height) for visitors, with a reset to the page's values. Default true.
+   */
+  settingsPanel?: boolean;
   audioTracks?: readonly AudioTrackSource[];
   host: PlayerHost;
 };
@@ -276,10 +300,29 @@ if (
 }
 let pianoRollRowHeight =
   savedViewerState.pianoRollRowHeight ?? DEFAULT_PIANO_ROLL_ROW_HEIGHT;
+// Like tracks, pitch rows fit the view until the visitor sets a height. Saved state
+// from before the flag counts as set when it differs from the old default.
+let pianoRollRowHeightManual =
+  savedViewerState.pianoRollRowHeightManual ??
+  (savedViewerState.pianoRollRowHeight !== undefined &&
+    savedViewerState.pianoRollRowHeight !== DEFAULT_PIANO_ROLL_ROW_HEIGHT);
 // The visitor's remembered choice wins over the page's starting state.
 let trackRailCollapsed =
   localViewerState.trackRailCollapsed ?? config.trackRail === "collapsed";
 const trackRailHidden = config.trackRail === "hidden";
+// Bar heights: a visitor's pick in the settings panel wins over the page's, and
+// Reset returns to the page's. player.css sizes the bars and their controls.
+const pageHeadingHeight = clampBarHeight(config.headingHeight, HEADING_HEIGHT_RANGE);
+const pageTransportHeight = clampBarHeight(config.transportHeight, TRANSPORT_HEIGHT_RANGE);
+let visitorHeadingHeight = savedViewerState.headingHeight;
+let visitorTransportHeight = savedViewerState.transportHeight;
+applyBarHeights();
+/** The page's track height, for Reset; undefined lets tracks fit the player. */
+const pageTrackHeight =
+  config.trackHeight !== undefined && Number.isFinite(config.trackHeight)
+    ? clamp(Math.round(config.trackHeight), 52, 180)
+    : undefined;
+const settingsPanelEnabled = config.settingsPanel !== false;
 /** Width of the optional keyboard at the left of the Roll view; 0 without it. */
 const pianoKeyboardWidth = config.pianoKeys ? 48 : 0;
 let exportingAudio = false;
@@ -363,6 +406,13 @@ let verticalScaleControl: HTMLLabelElement;
 let trackRailToggle: HTMLButtonElement;
 let viewHeightSlider: HTMLInputElement;
 let exportButton: HTMLButtonElement;
+let settingsButton: HTMLButtonElement;
+let settingsPanel: HTMLElement;
+let settingsReset: HTMLButtonElement;
+let headingSetting: HTMLInputElement;
+let transportSetting: HTMLInputElement;
+let trackHeightSetting: HTMLInputElement;
+let rowHeightSetting: HTMLInputElement;
 
 // Start after the rest of this function has run: with in-memory MIDI there is no await
 // before rendering, and the state declared below must exist by then.
@@ -504,7 +554,7 @@ function renderApplication(): void {
           </div>
           <button class="transport-follow-toggle" id="follow-playhead" type="button" aria-pressed="${followPlayhead}" title="Keep the playhead in view">
             <span class="transport-follow-dot" aria-hidden="true"></span>
-            <span>Follow</span>
+            <span class="transport-follow-label">Follow</span>
             <span class="visually-hidden" id="follow-playhead-state">${followPlayhead ? "On" : "Off"}</span>
           </button>
         </div>
@@ -513,12 +563,6 @@ function renderApplication(): void {
           <span class="position-readout" id="position-readout">1.1.000</span>
         </div>
         <input class="scrubber range-input" id="scrubber" type="range" min="0" max="${midiDocument.duration}" value="0" step="0.001" aria-label="Playback position">
-        <button class="export-button" id="export-audio" type="button" title="Export WAV: the audible tracks at their current volumes">
-          <svg class="transport-icon" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M8 2.5v7M5.25 7.25 8 10l2.75-2.75M3 12.5h10"/>
-          </svg>
-          <span class="visually-hidden">Export WAV</span>
-        </button>
         <button class="soundfont-button" id="soundfont-button" type="button" data-state="missing" aria-haspopup="menu" aria-expanded="false">
           <span class="soundfont-dot" aria-hidden="true"></span>
           <span class="soundfont-title">
@@ -535,7 +579,7 @@ function renderApplication(): void {
             <svg class="view-tools-icon" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M8 2.5v11M5.5 5 8 2.5 10.5 5M5.5 11 8 13.5l2.5-2.5"/>
             </svg>
-            <input class="range-input" id="view-height" type="range" min="6" max="24" step="1" value="${pianoRollRowHeight}" aria-label="Piano roll row height">
+            <input class="range-input" id="view-height" type="range" min="${MIN_PIANO_ROLL_ROW_HEIGHT}" max="${MAX_PIANO_ROLL_ROW_HEIGHT}" step="1" value="${pianoRollRowHeight}" aria-label="Piano roll row height">
           </label>
           <div class="zoom-buttons" role="group" aria-label="Zoom">
             <button id="zoom-out" type="button" aria-label="Zoom out">
@@ -547,15 +591,56 @@ function renderApplication(): void {
             </button>
           </div>
         </div>
-        <div class="soundfont-menu" id="soundfont-menu" role="menu" aria-label="Choose SoundFont" hidden>
-          <button class="soundfont-option" id="soundfont-default" type="button" role="menuitemradio" aria-checked="${!soundFontIsCustom}">
-            <span>Default</span>
+        <div class="transport-actions">
+          <button class="export-button" id="export-audio" type="button" title="Export WAV: the audible tracks at their current volumes">
+            <svg class="transport-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 2.5v7M5.25 7.25 8 10l2.75-2.75M3 12.5h10"/>
+            </svg>
+            <span class="visually-hidden">Export WAV</span>
           </button>
-          <button class="soundfont-option" id="soundfont-custom" type="button" role="menuitemradio" aria-checked="${soundFontIsCustom}">
-            <span>Custom…</span>
+          <button class="settings-button" id="settings-button" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-panel" title="Display settings">
+            <svg class="transport-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M6.9 3.23 7.08 1.46A6.6 6.6 0 0 1 8.92 1.46L9.1 3.23A4.9 4.9 0 0 1 10.6 3.84L11.97 2.73A6.6 6.6 0 0 1 13.27 4.03L12.16 5.4A4.9 4.9 0 0 1 12.77 6.9L14.54 7.08A6.6 6.6 0 0 1 14.54 8.92L12.77 9.1A4.9 4.9 0 0 1 12.16 10.6L13.27 11.97A6.6 6.6 0 0 1 11.97 13.27L10.6 12.16A4.9 4.9 0 0 1 9.1 12.77L8.92 14.54A6.6 6.6 0 0 1 7.08 14.54L6.9 12.77A4.9 4.9 0 0 1 5.4 12.16L4.03 13.27A6.6 6.6 0 0 1 2.73 11.97L3.84 10.6A4.9 4.9 0 0 1 3.23 9.1L1.46 8.92A6.6 6.6 0 0 1 1.46 7.08L3.23 6.9A4.9 4.9 0 0 1 3.84 5.4L2.73 4.03A6.6 6.6 0 0 1 4.03 2.73L5.4 3.84A4.9 4.9 0 0 1 6.9 3.23Z"/>
+              <circle cx="8" cy="8" r="1.9"/>
+            </svg>
+            <span class="visually-hidden">Display settings</span>
           </button>
         </div>
       </footer>
+      <div class="soundfont-menu" id="soundfont-menu" role="menu" aria-label="Choose SoundFont" hidden>
+        <button class="soundfont-option" id="soundfont-default" type="button" role="menuitemradio" aria-checked="${!soundFontIsCustom}">
+          <span>Default</span>
+        </button>
+        <button class="soundfont-option" id="soundfont-custom" type="button" role="menuitemradio" aria-checked="${soundFontIsCustom}">
+          <span>Custom…</span>
+        </button>
+      </div>
+      <section class="settings-panel" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden>
+        <header class="settings-header">
+          <h2 id="settings-title">Display</h2>
+          <button class="settings-reset" id="settings-reset" type="button" title="Back to this page's starting sizes">Reset to defaults</button>
+        </header>
+        <label class="settings-row">
+          <span>Top bar</span>
+          <input class="range-input" id="setting-heading" type="range" min="${HEADING_HEIGHT_RANGE[0]}" max="${HEADING_HEIGHT_RANGE[1]}" step="1">
+          <output for="setting-heading"></output>
+        </label>
+        <label class="settings-row">
+          <span>Transport</span>
+          <input class="range-input" id="setting-transport" type="range" min="${TRANSPORT_HEIGHT_RANGE[0]}" max="${TRANSPORT_HEIGHT_RANGE[1]}" step="1">
+          <output for="setting-transport"></output>
+        </label>
+        <label class="settings-row">
+          <span>Track height</span>
+          <input class="range-input" id="setting-track-height" type="range" min="52" max="180" step="1">
+          <output for="setting-track-height"></output>
+        </label>
+        <label class="settings-row">
+          <span>Roll row height</span>
+          <input class="range-input" id="setting-row-height" type="range" min="${MIN_PIANO_ROLL_ROW_HEIGHT}" max="${MAX_PIANO_ROLL_ROW_HEIGHT}" step="1">
+          <output for="setting-row-height"></output>
+        </label>
+      </section>
       <div class="status-toast" id="status-toast" role="status" hidden></div>
     </main>
   `;
@@ -583,6 +668,18 @@ function renderApplication(): void {
   viewHeightSlider = requireElement("#view-height");
   exportButton = requireElement("#export-audio");
   exportButton.hidden = !host.beginAudioExport;
+  settingsButton = requireElement("#settings-button");
+  settingsPanel = requireElement("#settings-panel");
+  settingsReset = requireElement("#settings-reset");
+  headingSetting = requireElement("#setting-heading");
+  transportSetting = requireElement("#setting-transport");
+  trackHeightSetting = requireElement("#setting-track-height");
+  rowHeightSetting = requireElement("#setting-row-height");
+  settingsButton.hidden = !settingsPanelEnabled;
+  // Narrow transports drop the ↕ slider when the settings panel offers the same.
+  requireElement<HTMLElement>(".transport").dataset.settings = settingsPanelEnabled
+    ? "on"
+    : "off";
   // The SoundFont menu exists only when the host can switch banks; otherwise the
   // page's author has chosen the bank and the control would be noise.
   if (!host.requestSoundFont) {
@@ -629,6 +726,22 @@ function bindApplication(): void {
     seekTo(targetTime);
   });
   soundFontButton.addEventListener("click", toggleSoundFontMenu);
+  settingsButton.addEventListener("click", toggleSettingsPanel);
+  settingsReset.addEventListener("click", resetDisplaySettings);
+  headingSetting.addEventListener("input", () => {
+    visitorHeadingHeight = Number(headingSetting.value);
+    applyBarHeightChange();
+  });
+  transportSetting.addEventListener("input", () => {
+    visitorTransportHeight = Number(transportSetting.value);
+    applyBarHeightChange();
+  });
+  trackHeightSetting.addEventListener("input", () => {
+    setTrackHeight(Number(trackHeightSetting.value));
+  });
+  rowHeightSetting.addEventListener("input", () => {
+    setRowHeight(Number(rowHeightSetting.value));
+  });
   pianoRollModeButton.addEventListener("click", () => {
     setViewMode("piano-roll");
   });
@@ -793,6 +906,12 @@ function bindApplication(): void {
       soundFontButton.focus();
       return;
     }
+    if (event.key === "Escape" && !settingsPanel.hidden) {
+      event.preventDefault();
+      closeSettingsPanel();
+      settingsButton.focus();
+      return;
+    }
     if (
       !soundFontMenu.hidden &&
       (event.key === "ArrowDown" || event.key === "ArrowUp")
@@ -821,6 +940,14 @@ function bindApplication(): void {
       !soundFontButton.contains(target)
     ) {
       closeSoundFontMenu();
+    }
+    if (
+      target instanceof Node &&
+      !settingsPanel.hidden &&
+      !settingsPanel.contains(target) &&
+      !settingsButton.contains(target)
+    ) {
+      closeSettingsPanel();
     }
   });
 }
@@ -1911,6 +2038,9 @@ function persistWebviewState(): void {
     arrangementTrackHeightManual:
       arrangementTrackHeightManual && !arrangementTrackHeightFromPage,
     pianoRollRowHeight,
+    pianoRollRowHeightManual,
+    headingHeight: visitorHeadingHeight,
+    transportHeight: visitorTransportHeight,
     trackRailCollapsed,
     tracks: collectViewerTrackState(tracks)
   } satisfies PersistedViewerState;
@@ -1960,8 +2090,12 @@ function updateViewMode(): void {
   );
   verticalScaleControl.title =
     viewMode === "arrangement" ? "Track height" : "Piano roll row height";
-  viewHeightSlider.min = viewMode === "arrangement" ? "52" : "6";
-  viewHeightSlider.max = viewMode === "arrangement" ? "180" : "24";
+  viewHeightSlider.min = String(
+    viewMode === "arrangement" ? 52 : MIN_PIANO_ROLL_ROW_HEIGHT
+  );
+  viewHeightSlider.max = String(
+    viewMode === "arrangement" ? 180 : MAX_PIANO_ROLL_ROW_HEIGHT
+  );
   viewHeightSlider.step = viewMode === "arrangement" ? "4" : "1";
   viewHeightSlider.value = String(
     viewMode === "arrangement"
@@ -1990,6 +2124,22 @@ function updateCanvasSize(): void {
   if (!canvas || !canvasScroll) {
     return;
   }
+  // Fitting rows show every pitch without scrolling; the canvas stretches the
+  // floored height to the exact fit.
+  if (!pianoRollRowHeightManual && canvasScroll.clientHeight > 0) {
+    pianoRollRowHeight = clamp(
+      Math.floor(
+        (canvasScroll.clientHeight - getCanvasHeaderHeight()) /
+          Math.max(1, maxPitch - minPitch + 1)
+      ),
+      MIN_PIANO_ROLL_ROW_HEIGHT,
+      MAX_PIANO_ROLL_ROW_HEIGHT
+    );
+    if (viewMode === "piano-roll") {
+      viewHeightSlider.value = String(pianoRollRowHeight);
+      syncRangeFill(viewHeightSlider);
+    }
+  }
   if (viewMode === "arrangement") {
     if (!arrangementTrackHeightManual && canvasScroll.clientHeight > 0) {
       const count = Math.max(1, tracks.length + audioTracks.length);
@@ -2016,6 +2166,9 @@ function updateCanvasSize(): void {
       canvasScroll.clientHeight
     )}px`;
   }
+  // Sizes change here (tracks fitting the player, the narrow heading), so the
+  // panel follows.
+  syncSettingsPanel();
 }
 
 /** The ruler is as tall as the rail's heading in both views, so the view tools fit on it. */
@@ -2108,10 +2261,8 @@ function renderCanvas(): void {
   const text = styles.getPropertyValue("--text").trim();
   const focus = styles.getPropertyValue("--focus").trim();
   const playhead = styles.getPropertyValue("--playhead").trim() || focus;
-  const pitchLabel = styles.getPropertyValue("--text-muted").trim();
   const pianoKeyLight = styles.getPropertyValue("--piano-key-light").trim();
   const pianoKeyDark = styles.getPropertyValue("--piano-key-dark").trim();
-  const pianoKeyLabel = styles.getPropertyValue("--piano-key-label").trim();
   // Canvas labels are bar numbers and note names: set them in the numeric font.
   const interfaceFont =
     styles.getPropertyValue("--mono-font").trim() ||
@@ -2139,7 +2290,7 @@ function renderCanvas(): void {
     return;
   }
   const headerHeight = getCanvasHeaderHeight();
-  // Without the optional keyboard the grid runs from the left edge, C labels on it.
+  // Without the optional keyboard the grid runs from the left edge.
   const keyboardWidth = pianoKeyboardWidth;
   const gridWidth = Math.max(1, width - keyboardWidth);
   const gridHeight = Math.max(1, height - headerHeight);
@@ -2152,6 +2303,9 @@ function renderCanvas(): void {
   context.fillStyle = raised;
   context.fillRect(0, 0, width, headerHeight);
 
+  // Short rows keep only the octave lines: a shade and a line per pitch would blur
+  // into one gray block.
+  const drawPitchRows = rowHeight >= 4;
   for (let pitch = minPitch; pitch <= maxPitch; pitch++) {
     const y = headerHeight + (maxPitch - pitch) * rowHeight;
     const pitchClass = pitch % 12;
@@ -2164,9 +2318,12 @@ function renderCanvas(): void {
         context.fillRect(0, y, keyboardWidth * 0.62, Math.max(1, rowHeight - 0.5));
       }
     }
-    if (black) {
+    if (black && drawPitchRows) {
       context.fillStyle = raised;
       context.fillRect(keyboardWidth, y, gridWidth, rowHeight);
+    }
+    if (pitchClass !== 0 && !drawPitchRows) {
+      continue;
     }
     context.strokeStyle = border;
     context.globalAlpha = pitchClass === 0 ? 0.9 : 0.24;
@@ -2175,12 +2332,6 @@ function renderCanvas(): void {
     context.lineTo(width, y + (pitchClass === 0 ? rowHeight : 0));
     context.stroke();
     context.globalAlpha = 1;
-    if (pitchClass === 0 && rowHeight >= 5) {
-      context.fillStyle = keyboardWidth > 0 ? pianoKeyLabel : pitchLabel;
-      context.font = `${canvasLabelSize} ${interfaceFont}`;
-      context.textBaseline = "middle";
-      context.fillText(`C${Math.floor(pitch / 12) - 1}`, 4, y + rowHeight / 2);
-    }
   }
   if (keyboardWidth > 0) {
     context.strokeStyle = border;
@@ -2225,11 +2376,12 @@ function renderCanvas(): void {
         1.5,
         (Math.max(note.duration, 0.004) / windowDuration) * gridWidth
       );
+      // Centered on its row, so a note taller than a short row still marks its pitch.
+      const noteHeight = Math.max(1.5, rowHeight * 0.72);
       const y =
         headerHeight +
-        (maxPitch - note.midi) * rowHeight +
-        rowHeight * 0.14;
-      const noteHeight = Math.max(1.5, rowHeight * 0.72);
+        (maxPitch - note.midi + 0.5) * rowHeight -
+        noteHeight / 2;
       const noteInset = Math.min(0.35, noteWidth * 0.12);
       const drawWidth = Math.max(1, noteWidth - noteInset * 2);
       const radius = Math.min(2.5, drawWidth / 2, noteHeight / 2);
@@ -2262,12 +2414,31 @@ function renderCanvas(): void {
 /** Track height in Tracks, pitch row height in Roll: what the ↕ slider sets. */
 function setViewHeight(value: number): void {
   if (viewMode === "arrangement") {
-    arrangementTrackHeightManual = true;
-    arrangementTrackHeightFromPage = false;
-    arrangementTrackHeight = clamp(value, 52, 180);
+    setTrackHeight(value);
   } else {
-    pianoRollRowHeight = clamp(value, 6, 24);
+    setRowHeight(value);
   }
+}
+
+function setTrackHeight(value: number): void {
+  arrangementTrackHeightManual = true;
+  arrangementTrackHeightFromPage = false;
+  arrangementTrackHeight = clamp(value, 52, 180);
+  applyViewHeights();
+}
+
+function setRowHeight(value: number): void {
+  pianoRollRowHeightManual = true;
+  pianoRollRowHeight = clamp(
+    value,
+    MIN_PIANO_ROLL_ROW_HEIGHT,
+    MAX_PIANO_ROLL_ROW_HEIGHT
+  );
+  applyViewHeights();
+}
+
+/** After a track or row height change: the ↕ slider, the panel, the canvas and saved state. */
+function applyViewHeights(): void {
   app.style.setProperty(
     "--arrangement-track-height",
     `${arrangementTrackHeight}px`
@@ -3023,6 +3194,7 @@ function toggleSoundFontMenu(): void {
   soundFontMenu.hidden = !nextOpen;
   soundFontButton.setAttribute("aria-expanded", String(nextOpen));
   if (nextOpen) {
+    closeSettingsPanel();
     hideStatus();
     (soundFontIsCustom
       ? customSoundFontOption
@@ -3034,6 +3206,110 @@ function toggleSoundFontMenu(): void {
 function closeSoundFontMenu(): void {
   soundFontMenu.hidden = true;
   soundFontButton.setAttribute("aria-expanded", "false");
+}
+
+function toggleSettingsPanel(): void {
+  const nextOpen = settingsPanel.hidden;
+  settingsPanel.hidden = !nextOpen;
+  settingsButton.setAttribute("aria-expanded", String(nextOpen));
+  if (nextOpen) {
+    closeSoundFontMenu();
+    hideStatus();
+    syncSettingsPanel();
+    headingSetting.focus();
+  }
+}
+
+function closeSettingsPanel(): void {
+  settingsPanel.hidden = true;
+  settingsButton.setAttribute("aria-expanded", "false");
+}
+
+/** The page's bar heights unless the visitor picked their own; unset keeps the CSS default. */
+function applyBarHeights(): void {
+  for (const [property, height] of [
+    ["--cp-heading-height", visitorHeadingHeight ?? pageHeadingHeight],
+    ["--cp-transport-height", visitorTransportHeight ?? pageTransportHeight]
+  ] as const) {
+    if (height === undefined) {
+      app.style.removeProperty(property);
+    } else {
+      app.style.setProperty(property, `${height}px`);
+    }
+  }
+}
+
+/** A new heading height doesn't resize the canvas, so redraw the ruler here. */
+function applyBarHeightChange(): void {
+  applyBarHeights();
+  updateCanvasSize();
+  renderCanvas();
+  persistWebviewState();
+}
+
+/** Back to the page's sizes: its attributes where it set them, else the built-in ones. */
+function resetDisplaySettings(): void {
+  visitorHeadingHeight = undefined;
+  visitorTransportHeight = undefined;
+  applyBarHeights();
+  arrangementTrackHeightFromPage = pageTrackHeight !== undefined;
+  arrangementTrackHeightManual = pageTrackHeight !== undefined;
+  arrangementTrackHeight = pageTrackHeight ?? DEFAULT_ARRANGEMENT_TRACK_HEIGHT;
+  pianoRollRowHeightManual = false;
+  applyViewHeights();
+  // Reset disables itself; keep keyboard focus in the panel.
+  headingSetting.focus();
+}
+
+/** Show the sizes in use, and offer Reset only while one of them is the visitor's. */
+function syncSettingsPanel(): void {
+  if (!settingsPanel) {
+    return;
+  }
+  const values: [HTMLInputElement, number][] = [
+    [
+      headingSetting,
+      visitorHeadingHeight ?? pageHeadingHeight ?? DEFAULT_HEADING_HEIGHT
+    ],
+    [
+      transportSetting,
+      visitorTransportHeight ?? pageTransportHeight ?? DEFAULT_TRANSPORT_HEIGHT
+    ],
+    [trackHeightSetting, arrangementTrackHeight],
+    [rowHeightSetting, pianoRollRowHeight]
+  ];
+  for (const [input, value] of values) {
+    input.value = String(value);
+    syncRangeFill(input);
+    const output = input.nextElementSibling;
+    if (output) {
+      output.textContent = `${value} px`;
+    }
+  }
+  // Rows shorter than it takes to fill the view stretch to fill it, so show the
+  // height the Roll view actually draws.
+  const fitRowHeight =
+    (canvasScroll.clientHeight - getCanvasHeaderHeight()) /
+    Math.max(1, maxPitch - minPitch + 1);
+  const rowOutput = rowHeightSetting.nextElementSibling;
+  if (rowOutput && fitRowHeight > pianoRollRowHeight + 0.05) {
+    rowOutput.textContent = `${
+      fitRowHeight < 10 ? fitRowHeight.toFixed(1) : Math.round(fitRowHeight)
+    } px`;
+    rowOutput.setAttribute(
+      "title",
+      pianoRollRowHeightManual
+        ? `Set to ${pianoRollRowHeight} px; rows stretch to fill the view`
+        : "Rows fit the view until you set a height"
+    );
+  } else {
+    rowOutput?.removeAttribute("title");
+  }
+  settingsReset.disabled =
+    visitorHeadingHeight === undefined &&
+    visitorTransportHeight === undefined &&
+    !(arrangementTrackHeightManual && !arrangementTrackHeightFromPage) &&
+    !pianoRollRowHeightManual;
 }
 
 function showStatus(message: string): void {

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - Pitch rows in the Roll view shrink to 1 px (down from 6 px), so a short player
   can show the whole pitch range, like the Tracks view. Below 4 px the roll

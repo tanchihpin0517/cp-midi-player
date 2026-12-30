@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - Mark stretches of time, such as the part a model generated, with
   `<cp-midi-player-region start="5.83" end="11.83">` children (`regions` in

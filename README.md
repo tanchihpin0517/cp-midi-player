@@ -79,24 +79,36 @@ Mark one or more stretches of time, such as the part a model generated:
 ```html
 <cp-midi-player src="song.mid">
   <cp-midi-player-region start="5.83" end="11.83"></cp-midi-player-region>
-  <cp-midi-player-region start="14" end="16" look="ruler" color="#2f7de1" tracks="1,3"></cp-midi-player-region>
+  <cp-midi-player-region start="14" end="16" ruler="band" notes="lines" color="#2f7de1" tracks="1,3"></cp-midi-player-region>
 </cp-midi-player>
 ```
 
 | attribute | effect |
 |---|---|
 | `start`, `end` | seconds (required). A region without two numbers, or whose `end` is not after its `start`, is ignored; anything past the piece is cut off |
-| `look` | `fill` (default) tints the region behind the notes; `ruler` marks it with a band on the ruler and dashed lines; `fade` fades everything outside it |
-| `color` | any CSS color, such as `#2f7de1`, `rgb(47 125 225)` or `teal`; orange (`#f0642d`) when omitted or not a color |
-| `tracks` | MIDI tracks to mark, counted from 1 and separated by commas; without it every track is marked, recordings included |
+| `ruler` | the mark on the ruler: `tint` (default) with lines at both ends, `band` along the bottom of the ruler, or `none` |
+| `notes` | the mark on the notes: `fill` (default) tints behind them, with lines at both ends; `lines` draws only dashed lines at both ends; `fade` fades everything outside the region; or `none` |
+| `color` | any CSS color, such as `#2f7de1`, `rgb(47 125 225)` or `teal`, for both marks; orange (`#f0642d`) when omitted or not a color. CSS variables (`var()`) are not supported |
+| `tracks` | MIDI tracks whose notes to mark, counted from 1 and separated by commas; without it every track is marked, recordings included |
 
-`tracks` applies to the Tracks view; the ruler still shows the region's time. In
-the Roll view all tracks share the same pitch rows, so a region marks the whole
-height there whatever its `tracks`.
+`ruler` and `notes` are independent: setting one leaves the other as it is. To give
+the ruler and the notes different times or colors, use two regions and turn off the
+other side of each:
 
-With several `fade` regions, everything outside all of them fades, once. In the
-Tracks view each track counts only the regions that apply to it, and a track
-with no `fade` region keeps its normal look.
+```html
+<cp-midi-player src="song.mid">
+  <cp-midi-player-region start="2" end="12" color="teal" notes="none"></cp-midi-player-region>
+  <cp-midi-player-region start="5.83" end="8" color="crimson" ruler="none"></cp-midi-player-region>
+</cp-midi-player>
+```
+
+`tracks` applies to the notes in the Tracks view; the ruler shows the region
+whatever its `tracks`. In the Roll view all tracks share the same pitch rows, so a
+region marks the whole height there.
+
+With several `notes="fade"` regions, everything outside all of them fades, once. In
+the Tracks view each track counts only the regions that apply to it, and a track
+with no such region keeps its normal look.
 
 Adding, changing or removing regions repaints the player without interrupting
 playback.
@@ -115,7 +127,8 @@ the piece and its right edge the end, and top to bottom it covers every track, o
 every pitch row in the Roll view. It moves with the notes when zooming and
 scrolling, so what you draw at a time stays at that time. The ruler, the track
 list and the piano keyboard are not covered. Until the image has loaded, or if it
-fails to, the player looks as it does without one.
+fails to, the player looks as it does without one. A color cannot be a CSS
+variable (`var()`).
 
 The image is loaded once and zooming enlarges it, so a small one turns blurry: use
 a wide image, or an SVG with a `width` and `height`.
@@ -146,7 +159,7 @@ top of it.
 | `track-height` | starting height of each track in px (52–180); without it tracks fit the player's height. Visitors can still change it |
 | `heading-height` | height of the top bar (the track list's heading and the ruler) in px (24–64); 36 by default. Its controls shrink to fit |
 | `transport-height` | height of the transport in px (32–96); 48 by default. Its controls shrink to fit, and it stays one line at every width |
-| `background` | a CSS color or image URL drawn behind the notes; see [Background](#background) |
+| `background` | a CSS color (not `var()`) or image URL drawn behind the notes; see [Background](#background) |
 | `theme` | `light` or `dark`; follows the system setting when omitted |
 | `soundfont` | SF2, SF3 or DLS URL; defaults to GeneralUser GS |
 | `file-name` | name shown in messages and used for the exported WAV |
@@ -201,7 +214,7 @@ const player = mount(document.querySelector("#slot"), {
   soundFont: sf2ArrayBuffer, // URL or ArrayBuffer, optional
   fileName: "take-3.mid",
   audioTracks: [{ url: "vocals.mp3", label: "Vocals" }],
-  regions: [{ start: 5.83, end: 11.83, look: "fade", color: "teal", tracks: [1, 3] }],
+  regions: [{ start: 5.83, end: 11.83, ruler: "band", notes: "fade", color: "teal" }],
   background: canvas, // CSS color, image URL, or a canvas or image, optional
   viewMode: "piano-roll"
 });

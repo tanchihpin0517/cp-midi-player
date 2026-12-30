@@ -17,15 +17,16 @@ import {
   type TrackRailMode
 } from "./player";
 import {
-  parseRegionLook,
+  parseNotesMark,
   parseRegionTime,
   parseRegionTracks,
+  parseRulerMark,
   type RegionSource
 } from "./regions";
 
 export type { AudioTrackSource, CpMidiPlayer, SoundFontSource, TrackRailMode } from "./player";
 export type { BackgroundSource } from "./background";
-export type { RegionLook, RegionSource } from "./regions";
+export type { RegionNotesMark, RegionRulerMark, RegionSource } from "./regions";
 
 export type MountOptions = {
   /** MIDI file URL or bytes. */
@@ -182,7 +183,7 @@ const webStyles = `
 const AUDIO_TAG = "cp-midi-player-audio";
 const AUDIO_ATTRIBUTES = ["src", "label", "offset", "before-midi-track"];
 const REGION_TAG = "cp-midi-player-region";
-const REGION_ATTRIBUTES = ["start", "end", "look", "color", "tracks"];
+const REGION_ATTRIBUTES = ["start", "end", "ruler", "notes", "color", "tracks"];
 
 let defaultAssetBase = "";
 const players = new Set<CpMidiPlayer>();
@@ -706,7 +707,8 @@ export class CpMidiPlayerElement extends HTMLElement {
     return Array.from(this.querySelectorAll(REGION_TAG), (child) => ({
       start: parseRegionTime(child.getAttribute("start")),
       end: parseRegionTime(child.getAttribute("end")),
-      look: parseRegionLook(child.getAttribute("look")),
+      ruler: parseRulerMark(child.getAttribute("ruler")),
+      notes: parseNotesMark(child.getAttribute("notes")),
       color: child.getAttribute("color") ?? undefined,
       tracks: parseRegionTracks(child.getAttribute("tracks"))
     }));

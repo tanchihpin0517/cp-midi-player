@@ -4,10 +4,11 @@
 
 - Mark stretches of time, such as the part a model generated, with
   `<cp-midi-player-region start="5.83" end="11.83">` children (`regions` in
-  `mount()`). `look` picks a tint behind the notes (`fill`, the default), a band
-  on the ruler (`ruler`) or fading everything else (`fade`); `color` takes any
-  CSS color; `tracks="1,3"` limits the mark to those MIDI tracks in the Tracks
-  view. A player can have several.
+  `mount()`). The ruler and the notes are marked separately: `ruler` is `tint`
+  (the default), `band` or `none`, and `notes` is `fill` (the default), `lines`,
+  `fade`, which fades everything else, or `none`. `color` takes any CSS color;
+  `tracks="1,3"` limits the mark on the notes to those MIDI tracks in the Tracks
+  view. A player can have several regions.
 - Set a background behind the notes with `background`: a CSS color, or an image
   stretched over the whole piece and every track or pitch row, so what is drawn on
   it stays at its time when zooming. `mount()` and the element's `background`

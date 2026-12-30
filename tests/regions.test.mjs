@@ -3,9 +3,10 @@ import test from "node:test";
 import {
   DEFAULT_REGION_COLOR,
   mergeSpans,
-  parseRegionLook,
+  parseNotesMark,
   parseRegionTime,
   parseRegionTracks,
+  parseRulerMark,
   regionCoversLane,
   resolveRegions,
   setRegionColor,
@@ -17,17 +18,32 @@ test("regions get their defaults and are cut to the piece", () => {
     resolveRegions(
       [
         { start: 5.83, end: 11.83 },
-        { start: -2, end: 3, look: "ruler", color: "teal", tracks: [1, 3.9] },
-        { start: 18, end: 99, look: "fade" }
+        { start: -2, end: 3, ruler: "band", notes: "lines", color: "teal", tracks: [1, 3.9] },
+        { start: 18, end: 99, notes: "fade" }
       ],
       20
     ),
     [
-      { start: 5.83, end: 11.83, look: "fill", color: DEFAULT_REGION_COLOR, tracks: undefined },
-      { start: 0, end: 3, look: "ruler", color: "teal", tracks: [1, 3] },
-      { start: 18, end: 20, look: "fade", color: DEFAULT_REGION_COLOR, tracks: undefined }
+      { start: 5.83, end: 11.83, ruler: "tint", notes: "fill", color: DEFAULT_REGION_COLOR, tracks: undefined },
+      { start: 0, end: 3, ruler: "band", notes: "lines", color: "teal", tracks: [1, 3] },
+      { start: 18, end: 20, ruler: "tint", notes: "fade", color: DEFAULT_REGION_COLOR, tracks: undefined }
     ]
   );
+});
+
+test("the marks on the ruler and on the notes do not change each other", () => {
+  const marks = (source) => {
+    const [region] = resolveRegions([{ start: 1, end: 2, ...source }], 20);
+    return [region.ruler, region.notes];
+  };
+  assert.deepEqual(marks({}), ["tint", "fill"]);
+  for (const ruler of ["tint", "band", "none"]) {
+    assert.deepEqual(marks({ ruler }), [ruler, "fill"]);
+  }
+  for (const notes of ["fill", "lines", "fade", "none"]) {
+    assert.deepEqual(marks({ notes }), ["tint", notes]);
+  }
+  assert.deepEqual(marks({ ruler: "none", notes: "none" }), ["none", "none"]);
 });
 
 test("regions without a usable stretch of time are ignored", () => {
@@ -47,16 +63,20 @@ test("regions without a usable stretch of time are ignored", () => {
   );
 });
 
-test("region attributes: times, looks and tracks", () => {
+test("region attributes: times, marks and tracks", () => {
   assert.equal(parseRegionTime("5.83"), 5.83);
   assert.equal(parseRegionTime("0"), 0);
   for (const value of [null, "", " ", "5s"]) {
     assert.ok(Number.isNaN(parseRegionTime(value)), `${value} is not a time`);
   }
-  assert.equal(parseRegionLook("ruler"), "ruler");
-  assert.equal(parseRegionLook("fade"), "fade");
-  for (const value of [null, undefined, "", "stripes"]) {
-    assert.equal(parseRegionLook(value), "fill");
+  for (const mark of ["tint", "band", "none"]) assert.equal(parseRulerMark(mark), mark);
+  for (const mark of ["fill", "lines", "fade", "none"]) assert.equal(parseNotesMark(mark), mark);
+  // Including a mark that belongs to the other side.
+  for (const value of [null, undefined, "", "stripes", "fade"]) {
+    assert.equal(parseRulerMark(value), "tint");
+  }
+  for (const value of [null, undefined, "", "stripes", "band"]) {
+    assert.equal(parseNotesMark(value), "fill");
   }
   assert.equal(parseRegionTracks(null), undefined);
   assert.equal(parseRegionTracks(" "), undefined);

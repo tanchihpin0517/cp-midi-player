@@ -268,11 +268,11 @@ const AUDIO_DECODE_SAMPLE_RATE = 44_100;
 const MUTED_NOTE_ALPHA = 0.22;
 /** Each arrangement lane is washed in its track's color at this opacity. */
 const LANE_TINT_ALPHA = 0.06;
-/** A "fill" region's tint behind the notes and on the ruler. */
+/** A region's tint, behind the notes ("fill") and on the ruler ("tint"). */
 const REGION_TINT_ALPHA = 0.13;
 /** How much of the background covers the notes outside "fade" regions. */
 const REGION_FADE_ALPHA = 0.68;
-/** Height of a "ruler" region's band, on the ruler's floor. */
+/** Height of a "band" on the ruler's floor. */
 const REGION_BAND_HEIGHT = 6;
 
 type SoundFontState = "missing" | "loading" | "ready" | "error";
@@ -2453,9 +2453,8 @@ function renderCanvas(): void {
   drawRegionFade(context, regions, timeAxis, headerHeight, height, background);
   context.restore();
 
-  drawRegionMarks(context, timeAxis, headerHeight, () => [
-    { start: headerHeight, end: height }
-  ]);
+  drawRegionLines(context, timeAxis, () => [{ start: headerHeight, end: height }]);
+  drawRegionRuler(context, timeAxis, headerHeight);
   context.strokeStyle = border;
   context.globalAlpha = 0.9;
   context.beginPath();
@@ -2736,7 +2735,7 @@ function drawRegionTint(
   context.save();
   context.globalAlpha = REGION_TINT_ALPHA;
   for (const region of marked) {
-    if (region.look === "fill") {
+    if (region.notes === "fill") {
       setRegionColor(context, region.color);
       fillTimeSpan(context, region, axis, top, bottom);
     }
@@ -2753,7 +2752,7 @@ function drawRegionFade(
   bottom: number,
   background: string
 ): void {
-  const kept = marked.filter((region) => region.look === "fade");
+  const kept = marked.filter((region) => region.notes === "fade");
   if (kept.length === 0) {
     return;
   }
@@ -2766,50 +2765,71 @@ function drawRegionFade(
   context.restore();
 }
 
-/**
- * What sits over the notes and under the playhead: each region's mark on the ruler,
- * and lines at its ends through the heights that rowsOf gives.
- */
-function drawRegionMarks(
+/** Lines at a region's ends, where they are in view, in the context's stroke style. */
+function strokeRegionEnds(
+  context: CanvasRenderingContext2D,
+  region: Region,
+  axis: TimeAxis,
+  top: number,
+  bottom: number
+): void {
+  for (const time of [region.start, region.end]) {
+    if (time < viewStart || time > viewEnd) {
+      continue;
+    }
+    // Whole at the edges of the view too, and never on the keyboard.
+    const x = clamp(
+      timeToCanvasX(time, axis),
+      axis.x + context.lineWidth / 2,
+      axis.x + axis.width - context.lineWidth / 2
+    );
+    context.beginPath();
+    context.moveTo(x, top);
+    context.lineTo(x, bottom);
+    context.stroke();
+  }
+}
+
+/** The regions' lines over the notes, through the rows that rowsOf gives for each. */
+function drawRegionLines(
   context: CanvasRenderingContext2D,
   axis: TimeAxis,
-  headerHeight: number,
   rowsOf: (region: Region) => readonly Span[]
+): void {
+  for (const region of regions) {
+    if (region.notes === "none") {
+      continue;
+    }
+    context.save();
+    setRegionColor(context, region.color);
+    context.lineWidth = region.notes === "fill" ? 1.5 : 1;
+    context.globalAlpha = region.notes === "lines" ? 0.75 : 0.9;
+    context.setLineDash(region.notes === "lines" ? [3, 3] : []);
+    // Neighboring rows are joined so the line has no seams and dashes run on.
+    for (const row of mergeSpans(rowsOf(region))) {
+      strokeRegionEnds(context, region, axis, row.start, row.end);
+    }
+    context.restore();
+  }
+}
+
+/** The regions' marks on the ruler, whichever tracks they mark below it. */
+function drawRegionRuler(
+  context: CanvasRenderingContext2D,
+  axis: TimeAxis,
+  headerHeight: number
 ): void {
   for (const region of regions) {
     context.save();
     setRegionColor(context, region.color);
-    const rows = [...rowsOf(region)];
-    if (region.look === "ruler") {
+    if (region.ruler === "band") {
       fillTimeSpan(context, region, axis, headerHeight - REGION_BAND_HEIGHT, headerHeight);
-      context.setLineDash([3, 3]);
-      context.globalAlpha = 0.75;
-    } else {
-      if (region.look === "fill") {
-        context.globalAlpha = REGION_TINT_ALPHA;
-        fillTimeSpan(context, region, axis, 0, headerHeight);
-      }
-      rows.push({ start: 0, end: headerHeight });
+    } else if (region.ruler === "tint") {
+      context.globalAlpha = REGION_TINT_ALPHA;
+      fillTimeSpan(context, region, axis, 0, headerHeight);
       context.globalAlpha = 0.9;
-    }
-    context.lineWidth = region.look === "fill" ? 1.5 : 1;
-    for (const time of [region.start, region.end]) {
-      if (time < viewStart || time > viewEnd) {
-        continue;
-      }
-      // Whole at the edges of the view too, and never on the keyboard.
-      const x = clamp(
-        timeToCanvasX(time, axis),
-        axis.x + context.lineWidth / 2,
-        axis.x + axis.width - context.lineWidth / 2
-      );
-      // Neighboring rows are joined so the line has no seams and dashes run on.
-      for (const row of mergeSpans(rows)) {
-        context.beginPath();
-        context.moveTo(x, row.start);
-        context.lineTo(x, row.end);
-        context.stroke();
-      }
+      context.lineWidth = 1.5;
+      strokeRegionEnds(context, region, axis, 0, headerHeight);
     }
     context.restore();
   }
@@ -2939,9 +2959,10 @@ function renderArrangementCanvas(
     // Stops short of the line between lanes.
     drawRegionFade(context, lane.regions, timeAxis, lane.start, lane.end - 1, background);
   }
-  drawRegionMarks(context, timeAxis, headerHeight, (region) =>
+  drawRegionLines(context, timeAxis, (region) =>
     lanes.filter((lane) => lane.regions.includes(region))
   );
+  drawRegionRuler(context, timeAxis, headerHeight);
   context.strokeStyle = border;
   context.globalAlpha = 0.9;
   context.beginPath();

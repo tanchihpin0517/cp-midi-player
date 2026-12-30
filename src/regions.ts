@@ -1,5 +1,14 @@
-/** How a marked stretch of time is drawn: tinted, a band on the ruler, or the rest faded. */
-export type RegionLook = "fill" | "ruler" | "fade";
+const RULER_MARKS = ["tint", "band", "none"] as const;
+const NOTES_MARKS = ["fill", "lines", "fade", "none"] as const;
+
+/** On the ruler: a tint with lines at both ends, a band along its floor, or nothing. */
+export type RegionRulerMark = (typeof RULER_MARKS)[number];
+
+/**
+ * On the notes: a tint with lines at both ends, dashed lines alone, everything else
+ * faded, or nothing.
+ */
+export type RegionNotesMark = (typeof NOTES_MARKS)[number];
 
 /** A stretch of time to mark, as the page describes it. */
 export type RegionSource = {
@@ -7,13 +16,15 @@ export type RegionSource = {
   start: number;
   /** Seconds; a region that does not end after its start is ignored. */
   end: number;
-  /** Default "fill". */
-  look?: RegionLook;
-  /** Any CSS color; orange when omitted or not a color. */
+  /** The mark on the ruler, whatever `notes` is. Default "tint". */
+  ruler?: RegionRulerMark;
+  /** The mark on the notes, whatever `ruler` is. Default "fill". */
+  notes?: RegionNotesMark;
+  /** Any CSS color, for both marks; orange when omitted or not a color. */
   color?: string;
   /**
-   * MIDI tracks to mark in the Tracks view (1-based). Omit to mark every track,
-   * recordings included. The Roll view always marks its whole height.
+   * MIDI tracks whose notes to mark in the Tracks view (1-based). Omit to mark every
+   * track, recordings included. The Roll view always marks its whole height.
    */
   tracks?: readonly number[];
 };
@@ -22,7 +33,8 @@ export type RegionSource = {
 export type Region = {
   start: number;
   end: number;
-  look: RegionLook;
+  ruler: RegionRulerMark;
+  notes: RegionNotesMark;
   color: string;
   tracks?: readonly number[];
 };
@@ -51,7 +63,8 @@ export function resolveRegions(
     return [{
       start,
       end,
-      look: parseRegionLook(source.look),
+      ruler: parseRulerMark(source.ruler),
+      notes: parseNotesMark(source.notes),
       color: source.color ?? DEFAULT_REGION_COLOR,
       // Rounded down like an audio track's beforeMidiTrack.
       tracks: source.tracks?.map((track) => Math.floor(track))
@@ -59,8 +72,12 @@ export function resolveRegions(
   });
 }
 
-export function parseRegionLook(value: string | null | undefined): RegionLook {
-  return value === "ruler" || value === "fade" ? value : "fill";
+export function parseRulerMark(value: string | null | undefined): RegionRulerMark {
+  return RULER_MARKS.find((mark) => mark === value) ?? "tint";
+}
+
+export function parseNotesMark(value: string | null | undefined): RegionNotesMark {
+  return NOTES_MARKS.find((mark) => mark === value) ?? "fill";
 }
 
 /** A start or end attribute in seconds; NaN, which resolveRegions drops, when missing or blank. */
@@ -80,7 +97,7 @@ export function parseRegionTracks(value: string | null): number[] | undefined {
     .filter((track) => Number.isFinite(track));
 }
 
-/** Whether a region marks a lane of the Tracks view; index is 0-based within its kind. */
+/** Whether a region marks the notes in a lane of the Tracks view; index is 0-based within its kind. */
 export function regionCoversLane(
   region: Pick<Region, "tracks">,
   lane: { kind: "audio" | "midi"; index: number }

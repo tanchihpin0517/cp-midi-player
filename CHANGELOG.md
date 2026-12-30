@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- Mark stretches of time, such as the part a model generated, with
+  `<cp-midi-player-region start="5.83" end="11.83">` children (`regions` in
+  `mount()`). `look` picks a tint behind the notes (`fill`, the default), a band
+  on the ruler (`ruler`) or fading everything else (`fade`); `color` takes any
+  CSS color; `tracks="1,3"` limits the mark to those MIDI tracks in the Tracks
+  view. A player can have several.
+- Set a background behind the notes with `background`: a CSS color, or an image
+  stretched over the whole piece and every track or pitch row, so what is drawn on
+  it stays at its time when zooming. `mount()` and the element's `background`
+  property also take a canvas or other drawn image. It can change during
+  playback without reloading the player.
+- Regions can change during playback: adding, editing or removing them repaints
+  the player without reloading it. `setRegions()` does the same for a player
+  made with `mount()`.
+- Adding or removing children of `<cp-midi-player>` that are not recordings no
+  longer reloads the player.
+
 ## 0.3.0
 
 - Pitch rows in the Roll view shrink to 1 px (down from 6 px), so a short player

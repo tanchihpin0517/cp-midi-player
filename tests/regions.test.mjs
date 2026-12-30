@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  DEFAULT_REGION_COLOR,
+  mergeSpans,
+  parseRegionLook,
+  parseRegionTime,
+  parseRegionTracks,
+  regionCoversLane,
+  resolveRegions,
+  setRegionColor,
+  spansOutside
+} from "../src/regions.ts";
+
+test("regions get their defaults and are cut to the piece", () => {
+  assert.deepEqual(
+    resolveRegions(
+      [
+        { start: 5.83, end: 11.83 },
+        { start: -2, end: 3, look: "ruler", color: "teal", tracks: [1, 3.9] },
+        { start: 18, end: 99, look: "fade" }
+      ],
+      20
+    ),
+    [
+      { start: 5.83, end: 11.83, look: "fill", color: DEFAULT_REGION_COLOR, tracks: undefined },
+      { start: 0, end: 3, look: "ruler", color: "teal", tracks: [1, 3] },
+      { start: 18, end: 20, look: "fade", color: DEFAULT_REGION_COLOR, tracks: undefined }
+    ]
+  );
+});
+
+test("regions without a usable stretch of time are ignored", () => {
+  assert.deepEqual(
+    resolveRegions(
+      [
+        { start: NaN, end: 4 },
+        { start: 1, end: Infinity },
+        { start: 4, end: 4 },
+        { start: 6, end: 5 },
+        { start: 20, end: 25 },
+        { start: -5, end: 0 }
+      ],
+      20
+    ),
+    []
+  );
+});
+
+test("region attributes: times, looks and tracks", () => {
+  assert.equal(parseRegionTime("5.83"), 5.83);
+  assert.equal(parseRegionTime("0"), 0);
+  for (const value of [null, "", " ", "5s"]) {
+    assert.ok(Number.isNaN(parseRegionTime(value)), `${value} is not a time`);
+  }
+  assert.equal(parseRegionLook("ruler"), "ruler");
+  assert.equal(parseRegionLook("fade"), "fade");
+  for (const value of [null, undefined, "", "stripes"]) {
+    assert.equal(parseRegionLook(value), "fill");
+  }
+  assert.equal(parseRegionTracks(null), undefined);
+  assert.equal(parseRegionTracks(" "), undefined);
+  assert.deepEqual(parseRegionTracks("1, 3,,x"), [1, 3]);
+  assert.deepEqual(parseRegionTracks("x"), [], "a list naming no track is not every track");
+});
+
+test("tracks counts MIDI tracks from 1; without it recordings are marked too", () => {
+  const first = { kind: "midi", index: 0 };
+  const second = { kind: "midi", index: 1 };
+  const recording = { kind: "audio", index: 0 };
+  assert.deepEqual([first, second, recording].map((lane) => regionCoversLane({}, lane)), [true, true, true]);
+  assert.deepEqual(
+    [first, second, recording].map((lane) => regionCoversLane({ tracks: [1] }, lane)),
+    [true, false, false]
+  );
+});
+
+test("overlapping, touching and nested spans join; the input is left alone", () => {
+  const spans = [
+    { start: 8, end: 9 },
+    { start: 1, end: 6 },
+    { start: 2, end: 3 },
+    { start: 6, end: 7 }
+  ];
+  const before = structuredClone(spans);
+  assert.deepEqual(mergeSpans(spans), [{ start: 1, end: 7 }, { start: 8, end: 9 }]);
+  assert.deepEqual(spans, before);
+});
+
+test("what lies outside several spans is counted once", () => {
+  const spans = [{ start: 12, end: 14 }, { start: 2, end: 5 }, { start: 4, end: 6 }];
+  assert.deepEqual(spansOutside(spans, 0, 20), [
+    { start: 0, end: 2 },
+    { start: 6, end: 12 },
+    { start: 14, end: 20 }
+  ]);
+  assert.deepEqual(spansOutside(spans, 3, 13), [{ start: 6, end: 12 }], "zoomed in");
+  assert.deepEqual(spansOutside(spans, 7, 9), [{ start: 7, end: 9 }], "between spans");
+  assert.deepEqual(spansOutside(spans, 2.5, 5.5), [], "inside a span");
+  assert.deepEqual(spansOutside(spans, 16, 20), [{ start: 16, end: 20 }], "past every span");
+});
+
+test("a color the canvas cannot read falls back to orange, not the region before it", () => {
+  // Like a canvas, ignore what is not a color.
+  const known = new Set([DEFAULT_REGION_COLOR, "teal"]);
+  const styles = { fillStyle: "#000000", strokeStyle: "#000000" };
+  const context = new Proxy(styles, {
+    set: (target, key, value) => {
+      if (known.has(value)) target[key] = value;
+      return true;
+    }
+  });
+  setRegionColor(context, "teal");
+  assert.deepEqual(styles, { fillStyle: "teal", strokeStyle: "teal" });
+  setRegionColor(context, "no-such-color");
+  assert.deepEqual(styles, { fillStyle: DEFAULT_REGION_COLOR, strokeStyle: DEFAULT_REGION_COLOR });
+});

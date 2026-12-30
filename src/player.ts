@@ -19,6 +19,13 @@ import {
   getPianoRollCanvasHeight
 } from "./arrangement-view";
 import {
+  BackgroundLoader,
+  getImageSize,
+  getVisibleImageColumns,
+  type Background,
+  type BackgroundSource
+} from "./background";
+import {
   parseCanonicalMidi,
   type CanonicalMidiDocument,
   type CanonicalTrack
@@ -45,6 +52,16 @@ import {
   type TrackPresetSelection
 } from "./track-preset";
 import { resolvePreset } from "./preset-resolution";
+import {
+  mergeSpans,
+  regionCoversLane,
+  resolveRegions,
+  setRegionColor,
+  spansOutside,
+  type Region,
+  type RegionSource,
+  type Span
+} from "./regions";
 import {
   centerViewWindow,
   followPlaybackView,
@@ -177,6 +194,13 @@ export type PlayerConfig = {
    */
   settingsPanel?: boolean;
   audioTracks?: readonly AudioTrackSource[];
+  /** Stretches of time to mark on the notes and the ruler. */
+  regions?: readonly RegionSource[];
+  /**
+   * Drawn behind the notes: a CSS color, or an image (URL or CanvasImageSource)
+   * stretched over the whole piece and every track or pitch row.
+   */
+  background?: BackgroundSource;
   host: PlayerHost;
 };
 
@@ -198,6 +222,10 @@ export type CpMidiPlayer = {
   /** Repaint the canvas, e.g. after the theme changed; colors are read from CSS. */
   redraw(): void;
   setSoundFont(source: SoundFontSource): void;
+  /** Replace the marked regions. Only repaints, so playback carries on. */
+  setRegions(regions: readonly RegionSource[]): void;
+  /** Replace the background, or remove it. Only repaints, so playback carries on. */
+  setBackground(background: BackgroundSource | null | undefined): void;
   destroy(): void;
 };
 
@@ -240,6 +268,12 @@ const AUDIO_DECODE_SAMPLE_RATE = 44_100;
 const MUTED_NOTE_ALPHA = 0.22;
 /** Each arrangement lane is washed in its track's color at this opacity. */
 const LANE_TINT_ALPHA = 0.06;
+/** A "fill" region's tint behind the notes and on the ruler. */
+const REGION_TINT_ALPHA = 0.13;
+/** How much of the background covers the notes outside "fade" regions. */
+const REGION_FADE_ALPHA = 0.68;
+/** Height of a "ruler" region's band, on the ruler's floor. */
+const REGION_BAND_HEIGHT = 6;
 
 type SoundFontState = "missing" | "loading" | "ready" | "error";
 
@@ -364,6 +398,15 @@ function retireIdleEngine(): void {
   }
 }
 let canvasLabelSize = "10px";
+let regionSources = config.regions ?? [];
+/** regionSources cut to the piece; empty until the MIDI is read. */
+let regions: Region[] = [];
+/** The page's background once it can be painted; undefined while it loads. */
+let pageBackground: Background | undefined;
+const backgroundLoader = new BackgroundLoader((next) => {
+  pageBackground = next;
+  repaint();
+});
 const disposers: Array<() => void> = [];
 const audioTracks: AudioTrackModel[] = (config.audioTracks ?? []).map(
   (source, index): AudioTrackModel => {
@@ -417,6 +460,7 @@ let rowHeightSetting: HTMLInputElement;
 // Start after the rest of this function has run: with in-memory MIDI there is no await
 // before rendering, and the state declared below must exist by then.
 const ready = Promise.resolve().then(initialize);
+backgroundLoader.set(config.background);
 
 async function initialize(): Promise<void> {
   try {
@@ -438,6 +482,7 @@ async function initialize(): Promise<void> {
       return;
     }
     viewEnd = Math.max(midiDocument.duration, 0.001);
+    regions = resolveRegions(regionSources, midiDocument.duration);
     updatePitchRange();
     renderApplication();
     bindApplication();
@@ -2236,6 +2281,13 @@ function renderAll(): void {
   renderCanvas();
 }
 
+/** Paint again after something outside changed: the theme, the regions, the background. */
+function repaint(): void {
+  if (midiDocument && tracks.length > 0 && !destroyed) {
+    renderCanvas();
+  }
+}
+
 function renderCanvas(): void {
   if (!canvas || !midiDocument) {
     return;
@@ -2303,6 +2355,9 @@ function renderCanvas(): void {
   context.fillStyle = raised;
   context.fillRect(0, 0, width, headerHeight);
 
+  const timeAxis = { x: keyboardWidth, width: gridWidth };
+  const backgroundDrawn = drawPageBackground(context, timeAxis, headerHeight, height, height);
+
   // Short rows keep only the octave lines: a shade and a line per pitch would blur
   // into one gray block.
   const drawPitchRows = rowHeight >= 4;
@@ -2318,7 +2373,8 @@ function renderCanvas(): void {
         context.fillRect(0, y, keyboardWidth * 0.62, Math.max(1, rowHeight - 0.5));
       }
     }
-    if (black && drawPitchRows) {
+    // The shade is opaque, so it would hide the page's background.
+    if (black && drawPitchRows && !backgroundDrawn) {
       context.fillStyle = raised;
       context.fillRect(keyboardWidth, y, gridWidth, rowHeight);
     }
@@ -2356,6 +2412,7 @@ function renderCanvas(): void {
   context.rect(keyboardWidth, headerHeight, gridWidth, gridHeight);
   context.clip();
 
+  drawRegionTint(context, regions, timeAxis, headerHeight, height);
   const audibleTrackIds = getAudibleMidiTrackIds();
   // Muted tracks stay visible but dimmed, drawn first so audible notes sit on top.
   const drawOrder = [
@@ -2393,8 +2450,12 @@ function renderCanvas(): void {
       context.globalAlpha = 1;
     }
   }
+  drawRegionFade(context, regions, timeAxis, headerHeight, height, background);
   context.restore();
 
+  drawRegionMarks(context, timeAxis, headerHeight, () => [
+    { start: headerHeight, end: height }
+  ]);
   context.strokeStyle = border;
   context.globalAlpha = 0.9;
   context.beginPath();
@@ -2597,6 +2658,163 @@ function drawPlayhead(
   context.fill();
 }
 
+/** The part of the canvas that shows time, right of the optional keyboard. */
+type TimeAxis = { x: number; width: number };
+
+function timeToCanvasX(time: number, axis: TimeAxis): number {
+  const windowDuration = Math.max(0.001, viewEnd - viewStart);
+  return axis.x + ((time - viewStart) / windowDuration) * axis.width;
+}
+
+/** Fill a stretch of time between two heights, cut to the visible window. */
+function fillTimeSpan(
+  context: CanvasRenderingContext2D,
+  span: Span,
+  axis: TimeAxis,
+  top: number,
+  bottom: number
+): void {
+  const left = timeToCanvasX(Math.max(span.start, viewStart), axis);
+  const right = timeToCanvasX(Math.min(span.end, viewEnd), axis);
+  if (right > left) {
+    context.fillRect(left, top, right - left, bottom - top);
+  }
+}
+
+/**
+ * The page's background, right after the player's own. An image spans the whole piece
+ * and every row, so zooming shows the part of it at the times in view; a color also
+ * fills the space below the last track. Returns whether there was one to draw.
+ */
+function drawPageBackground(
+  context: CanvasRenderingContext2D,
+  axis: TimeAxis,
+  top: number,
+  rowsBottom: number,
+  bottom: number
+): boolean {
+  if (!pageBackground) {
+    return false;
+  }
+  if ("color" in pageBackground) {
+    context.fillStyle = pageBackground.color;
+    context.fillRect(axis.x, top, axis.width, bottom - top);
+    return true;
+  }
+  const size = getImageSize(pageBackground.image);
+  if (size.width <= 0 || size.height <= 0) {
+    return false;
+  }
+  const columns = getVisibleImageColumns(
+    viewStart,
+    viewEnd,
+    midiDocument.duration,
+    size.width
+  );
+  context.drawImage(
+    pageBackground.image,
+    columns.x,
+    0,
+    columns.width,
+    size.height,
+    axis.x,
+    top,
+    axis.width,
+    rowsBottom - top
+  );
+  return true;
+}
+
+/** The tint of "fill" regions, drawn before the notes so they sit on top. */
+function drawRegionTint(
+  context: CanvasRenderingContext2D,
+  marked: readonly Region[],
+  axis: TimeAxis,
+  top: number,
+  bottom: number
+): void {
+  context.save();
+  context.globalAlpha = REGION_TINT_ALPHA;
+  for (const region of marked) {
+    if (region.look === "fill") {
+      setRegionColor(context, region.color);
+      fillTimeSpan(context, region, axis, top, bottom);
+    }
+  }
+  context.restore();
+}
+
+/** Fade the notes outside every "fade" region at once, so several never add up. */
+function drawRegionFade(
+  context: CanvasRenderingContext2D,
+  marked: readonly Region[],
+  axis: TimeAxis,
+  top: number,
+  bottom: number,
+  background: string
+): void {
+  const kept = marked.filter((region) => region.look === "fade");
+  if (kept.length === 0) {
+    return;
+  }
+  context.save();
+  context.fillStyle = background;
+  context.globalAlpha = REGION_FADE_ALPHA;
+  for (const span of spansOutside(kept, viewStart, viewEnd)) {
+    fillTimeSpan(context, span, axis, top, bottom);
+  }
+  context.restore();
+}
+
+/**
+ * What sits over the notes and under the playhead: each region's mark on the ruler,
+ * and lines at its ends through the heights that rowsOf gives.
+ */
+function drawRegionMarks(
+  context: CanvasRenderingContext2D,
+  axis: TimeAxis,
+  headerHeight: number,
+  rowsOf: (region: Region) => readonly Span[]
+): void {
+  for (const region of regions) {
+    context.save();
+    setRegionColor(context, region.color);
+    const rows = [...rowsOf(region)];
+    if (region.look === "ruler") {
+      fillTimeSpan(context, region, axis, headerHeight - REGION_BAND_HEIGHT, headerHeight);
+      context.setLineDash([3, 3]);
+      context.globalAlpha = 0.75;
+    } else {
+      if (region.look === "fill") {
+        context.globalAlpha = REGION_TINT_ALPHA;
+        fillTimeSpan(context, region, axis, 0, headerHeight);
+      }
+      rows.push({ start: 0, end: headerHeight });
+      context.globalAlpha = 0.9;
+    }
+    context.lineWidth = region.look === "fill" ? 1.5 : 1;
+    for (const time of [region.start, region.end]) {
+      if (time < viewStart || time > viewEnd) {
+        continue;
+      }
+      // Whole at the edges of the view too, and never on the keyboard.
+      const x = clamp(
+        timeToCanvasX(time, axis),
+        axis.x + context.lineWidth / 2,
+        axis.x + axis.width - context.lineWidth / 2
+      );
+      // Neighboring rows are joined so the line has no seams and dashes run on.
+      for (const row of mergeSpans(rows)) {
+        context.beginPath();
+        context.moveTo(x, row.start);
+        context.lineTo(x, row.end);
+        context.stroke();
+      }
+    }
+    context.restore();
+  }
+}
+
 function renderArrangementCanvas(
   context: CanvasRenderingContext2D,
   palette: {
@@ -2628,15 +2846,35 @@ function renderArrangementCanvas(
   context.fillStyle = raised;
   context.fillRect(0, 0, width, headerHeight);
 
+  const timeAxis = { x: 0, width };
+  const anyTrackSoloed = anyTrackSoloedAnywhere();
+  const lanes = trackLaneOrder().map((lane, position) => ({
+    track: (lane.kind === "audio" ? audioTracks : tracks)[lane.index]!,
+    regions: regions.filter((region) => regionCoversLane(region, lane)),
+    start: headerHeight + position * arrangementTrackHeight,
+    end: headerHeight + (position + 1) * arrangementTrackHeight
+  }));
+  drawPageBackground(
+    context,
+    timeAxis,
+    headerHeight,
+    headerHeight + lanes.length * arrangementTrackHeight,
+    height
+  );
+  for (const lane of lanes) {
+    context.fillStyle = lane.track.color;
+    context.globalAlpha = isTrackAudible(lane.track, anyTrackSoloed)
+      ? LANE_TINT_ALPHA
+      : LANE_TINT_ALPHA / 3;
+    context.fillRect(0, lane.start, width, arrangementTrackHeight);
+    context.globalAlpha = 1;
+    drawRegionTint(context, lane.regions, timeAxis, lane.start, lane.end);
+  }
   const audibleTrackIds = getAudibleMidiTrackIds();
   drawAudioLanes(context, width, headerHeight, border);
   tracks.forEach((track, trackIndex) => {
     const laneY =
       headerHeight + trackLaneIndex("midi", trackIndex) * arrangementTrackHeight;
-    context.fillStyle = track.color;
-    context.globalAlpha = audibleTrackIds.has(track.id) ? LANE_TINT_ALPHA : LANE_TINT_ALPHA / 3;
-    context.fillRect(0, laneY, width, arrangementTrackHeight);
-    context.globalAlpha = 1;
     context.strokeStyle = border;
     context.globalAlpha = 1;
     context.beginPath();
@@ -2697,6 +2935,13 @@ function renderArrangementCanvas(
     interfaceFont
   });
 
+  for (const lane of lanes) {
+    // Stops short of the line between lanes.
+    drawRegionFade(context, lane.regions, timeAxis, lane.start, lane.end - 1, background);
+  }
+  drawRegionMarks(context, timeAxis, headerHeight, (region) =>
+    lanes.filter((lane) => lane.regions.includes(region))
+  );
   context.strokeStyle = border;
   context.globalAlpha = 0.9;
   context.beginPath();
@@ -2898,10 +3143,6 @@ function drawAudioLanes(
   audioTracks.forEach((track, index) => {
     const laneY = headerHeight + trackLaneIndex("audio", index) * arrangementTrackHeight;
     const isAudible = audible.has(track);
-    context.fillStyle = track.color;
-    context.globalAlpha = isAudible ? LANE_TINT_ALPHA : LANE_TINT_ALPHA / 3;
-    context.fillRect(0, laneY, width, arrangementTrackHeight);
-    context.globalAlpha = 1;
     context.strokeStyle = border;
     context.beginPath();
     context.moveTo(0, laneY + arrangementTrackHeight - 0.5);
@@ -3455,11 +3696,7 @@ return {
       stop();
     }
   },
-  redraw: () => {
-    if (midiDocument && tracks.length > 0 && !destroyed) {
-      renderCanvas();
-    }
-  },
+  redraw: repaint,
   seek: (seconds: number) => {
     if (midiDocument) {
       seekTo(clamp(seconds, 0, midiDocument.duration));
@@ -3478,9 +3715,23 @@ return {
     soundFontLoadPromise = loadSoundFont(soundFontUri, soundFontLabel);
     void soundFontLoadPromise;
   },
+  setRegions: (sources: readonly RegionSource[]) => {
+    regionSources = sources;
+    if (midiDocument) {
+      regions = resolveRegions(regionSources, midiDocument.duration);
+      repaint();
+    }
+  },
+  setBackground: (source: BackgroundSource | null | undefined) => {
+    if (!destroyed) {
+      backgroundLoader.set(source);
+    }
+  },
   destroy: () => {
     if (destroyed) return;
     destroyed = true;
+    backgroundLoader.dispose();
+    pageBackground = undefined;
     engineGeneration++;
     playRequest++;
     playback.finish();

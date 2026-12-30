@@ -1,4 +1,5 @@
 import playerStyles from "./player.css";
+import type { BackgroundSource } from "./background";
 import { downloadBuffer, type DownloadProgress } from "./download";
 import {
   clampBarHeight,
@@ -15,8 +16,16 @@ import {
   type SoundFontSource,
   type TrackRailMode
 } from "./player";
+import {
+  parseRegionLook,
+  parseRegionTime,
+  parseRegionTracks,
+  type RegionSource
+} from "./regions";
 
 export type { AudioTrackSource, CpMidiPlayer, SoundFontSource, TrackRailMode } from "./player";
+export type { BackgroundSource } from "./background";
+export type { RegionLook, RegionSource } from "./regions";
 
 export type MountOptions = {
   /** MIDI file URL or bytes. */
@@ -76,6 +85,17 @@ export type MountOptions = {
   settingsPanel?: boolean;
   /** Recordings (mix, stems) that play in step with the MIDI as extra mixer rows. */
   audioTracks?: readonly AudioTrackSource[];
+  /**
+   * Stretches of time to mark on the notes and the ruler. Change them later with
+   * setRegions() on the player, which carries on playing.
+   */
+  regions?: readonly RegionSource[];
+  /**
+   * Drawn behind the notes: a CSS color, or an image as a URL or as something already
+   * drawn, such as a canvas. An image is stretched from the start to the end of the
+   * piece and over every track or pitch row. Change it later with setBackground().
+   */
+  background?: BackgroundSource;
 };
 
 const webStyles = `
@@ -158,6 +178,11 @@ const webStyles = `
   }
 }
 `;
+
+const AUDIO_TAG = "cp-midi-player-audio";
+const AUDIO_ATTRIBUTES = ["src", "label", "offset", "before-midi-track"];
+const REGION_TAG = "cp-midi-player-region";
+const REGION_ATTRIBUTES = ["start", "end", "look", "color", "tracks"];
 
 let defaultAssetBase = "";
 const players = new Set<CpMidiPlayer>();
@@ -253,6 +278,8 @@ export function mount(target: HTMLElement, options: MountOptions): CpMidiPlayer 
       ...track,
       url: new URL(track.url, document.baseURI).href
     })),
+    regions: options.regions,
+    background: options.background,
     host: {
       loadState: () => readStorage(options.persistKey),
       saveState: (state) => writeStorage(options.persistKey, state),
@@ -491,7 +518,8 @@ const OBSERVED = [
   "no-settings",
   "soundfont-menu",
   "no-exclusive",
-  "asset-base"
+  "asset-base",
+  "background"
 ] as const;
 
 /**
@@ -502,6 +530,9 @@ const OBSERVED = [
  *   <cp-midi-player-audio src="vocals.mp3" label="Vocals"></cp-midi-player-audio>
  * </cp-midi-player>
  *
+ * So do marked stretches of time; changing them repaints without remounting:
+ *   <cp-midi-player-region start="5.8" end="11.8"></cp-midi-player-region>
+ *
  * Emits bubbling "play" and "pause" events; exposes play(), pause(), stop(), seek(), currentTime.
  */
 export class CpMidiPlayerElement extends HTMLElement {
@@ -511,6 +542,8 @@ export class CpMidiPlayerElement extends HTMLElement {
   #childObserver: MutationObserver | undefined;
   /** False until the first mount, so upgrade-time attribute callbacks do not mount twice. */
   #initialized = false;
+  /** A background set as an object, which an attribute cannot hold. */
+  #drawnBackground: CanvasImageSource | undefined;
 
   get player(): CpMidiPlayer | undefined {
     return this.#player;
@@ -527,6 +560,22 @@ export class CpMidiPlayerElement extends HTMLElement {
   get playing(): boolean {
     return this.#player?.playing ?? false;
   }
+  /**
+   * The background behind the notes. A string is the `background` attribute; a canvas
+   * or image replaces it. Whichever was set last counts, and null removes both.
+   */
+  get background(): BackgroundSource | null {
+    return this.#drawnBackground ?? this.getAttribute("background");
+  }
+  set background(value: BackgroundSource | null | undefined) {
+    if (typeof value === "string") {
+      this.setAttribute("background", value);
+      return;
+    }
+    this.removeAttribute("background");
+    this.#drawnBackground = value ?? undefined;
+    this.#player?.setBackground(value);
+  }
   play(): Promise<void> {
     return this.#player?.play() ?? Promise.resolve();
   }
@@ -541,16 +590,28 @@ export class CpMidiPlayerElement extends HTMLElement {
   }
 
   connectedCallback(): void {
-    this.#childObserver ??= new MutationObserver(() => {
-      if (this.#initialized) {
+    // Set before the script defined the element, the value hides the accessor.
+    if (Object.hasOwn(this, "background")) {
+      const { background } = this;
+      delete (this as { background?: unknown }).background;
+      this.background = background;
+    }
+    this.#childObserver ??= new MutationObserver((records) => {
+      if (!this.#initialized) {
+        return;
+      }
+      if (records.some(changesAudio)) {
         this.#scheduleRemount();
+      } else {
+        // Regions only need a repaint; playback carries on.
+        this.#player?.setRegions(this.#regions());
       }
     });
     this.#childObserver.observe(this, {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["src", "label", "offset", "before-midi-track"]
+      attributeFilter: [...AUDIO_ATTRIBUTES, ...REGION_ATTRIBUTES]
     });
     if (document.readyState === "loading") {
       // Children are not parsed yet when a classic script upgrades the element early.
@@ -574,6 +635,13 @@ export class CpMidiPlayerElement extends HTMLElement {
     this.#player = undefined;
   }
   attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
+    if (name === "background") {
+      if (oldValue !== value) {
+        this.#drawnBackground = undefined;
+        this.#player?.setBackground(value);
+      }
+      return;
+    }
     if (oldValue === value || !this.isConnected) {
       return;
     }
@@ -628,8 +696,20 @@ export class CpMidiPlayerElement extends HTMLElement {
       soundFontMenu: this.hasAttribute("soundfont-menu"),
       exclusive: !this.hasAttribute("no-exclusive"),
       assetBase: this.getAttribute("asset-base") ?? undefined,
-      audioTracks: this.#audioTracks()
+      audioTracks: this.#audioTracks(),
+      regions: this.#regions(),
+      background: this.background ?? undefined
     });
+  }
+
+  #regions(): RegionSource[] {
+    return Array.from(this.querySelectorAll(REGION_TAG), (child) => ({
+      start: parseRegionTime(child.getAttribute("start")),
+      end: parseRegionTime(child.getAttribute("end")),
+      look: parseRegionLook(child.getAttribute("look")),
+      color: child.getAttribute("color") ?? undefined,
+      tracks: parseRegionTracks(child.getAttribute("tracks"))
+    }));
   }
 
   #audioTracks(): AudioTrackSource[] {
@@ -642,7 +722,7 @@ export class CpMidiPlayerElement extends HTMLElement {
         offset: parseOffset(this.getAttribute("audio-offset"))
       });
     }
-    for (const child of this.querySelectorAll("cp-midi-player-audio")) {
+    for (const child of this.querySelectorAll(AUDIO_TAG)) {
       const src = child.getAttribute("src");
       if (src) {
         tracks.push({
@@ -656,6 +736,21 @@ export class CpMidiPlayerElement extends HTMLElement {
     }
     return tracks;
   }
+}
+
+/** Whether a change below the player concerns its recordings, which are loaded at mount. */
+function changesAudio(record: MutationRecord): boolean {
+  if (record.type === "attributes") {
+    return (
+      AUDIO_ATTRIBUTES.includes(record.attributeName ?? "") &&
+      !(record.target as Element).matches(REGION_TAG)
+    );
+  }
+  return [...record.addedNodes, ...record.removedNodes].some(
+    (node) =>
+      node instanceof Element &&
+      (node.matches(AUDIO_TAG) || node.querySelector(AUDIO_TAG) !== null)
+  );
 }
 
 function parseOffset(value: string | null): number {

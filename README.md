@@ -30,6 +30,8 @@ so you do not need to supply a SoundFont to get started.
 - Track and piano-roll views.
 - Mute, solo, volume and instrument controls for each MIDI track.
 - Audio recordings and stems that stay in sync with MIDI.
+- Marked regions, to point out which part was generated, for example.
+- Your own background, a color or an image, behind the notes.
 - WAV export of the current mix.
 - Light and dark themes.
 
@@ -70,6 +72,69 @@ same version on jsDelivr. To serve them yourself, see
 beginning. Add `before-midi-track="1"` to place a recording above the first MIDI
 track. Without it, recordings appear above all MIDI tracks.
 
+### Marked regions
+
+Mark one or more stretches of time, such as the part a model generated:
+
+```html
+<cp-midi-player src="song.mid">
+  <cp-midi-player-region start="5.83" end="11.83"></cp-midi-player-region>
+  <cp-midi-player-region start="14" end="16" look="ruler" color="#2f7de1" tracks="1,3"></cp-midi-player-region>
+</cp-midi-player>
+```
+
+| attribute | effect |
+|---|---|
+| `start`, `end` | seconds (required). A region without two numbers, or whose `end` is not after its `start`, is ignored; anything past the piece is cut off |
+| `look` | `fill` (default) tints the region behind the notes; `ruler` marks it with a band on the ruler and dashed lines; `fade` fades everything outside it |
+| `color` | any CSS color, such as `#2f7de1`, `rgb(47 125 225)` or `teal`; orange (`#f0642d`) when omitted or not a color |
+| `tracks` | MIDI tracks to mark, counted from 1 and separated by commas; without it every track is marked, recordings included |
+
+`tracks` applies to the Tracks view; the ruler still shows the region's time. In
+the Roll view all tracks share the same pitch rows, so a region marks the whole
+height there whatever its `tracks`.
+
+With several `fade` regions, everything outside all of them fades, once. In the
+Tracks view each track counts only the regions that apply to it, and a track
+with no `fade` region keeps its normal look.
+
+Adding, changing or removing regions repaints the player without interrupting
+playback.
+
+### Background
+
+Put a color or an image you have drawn beforehand behind the notes:
+
+```html
+<cp-midi-player src="song.mid" background="bg.png"></cp-midi-player>
+<cp-midi-player src="song.mid" background="#fdf6e3"></cp-midi-player>
+```
+
+An image (PNG, JPEG, SVG, …) is stretched to fit: its left edge is the start of
+the piece and its right edge the end, and top to bottom it covers every track, or
+every pitch row in the Roll view. It moves with the notes when zooming and
+scrolling, so what you draw at a time stays at that time. The ruler, the track
+list and the piano keyboard are not covered. Until the image has loaded, or if it
+fails to, the player looks as it does without one.
+
+The image is loaded once and zooming enlarges it, so a small one turns blurry: use
+a wide image, or an SVG with a `width` and `height`.
+
+To use a canvas you have drawn, set the `background` property:
+
+```js
+const player = document.querySelector("cp-midi-player");
+player.background = canvas; // or an <img>, an ImageBitmap, …
+player.background = "bg.png"; // same as setting the attribute
+player.background = null; // no background
+```
+
+The property and the attribute are one setting, and the last one set counts.
+Setting a canvas removes the attribute; setting the attribute drops the canvas.
+After drawing on the same canvas again, set it again to show the change.
+Changing the background does not interrupt playback, and regions are drawn on
+top of it.
+
 ## Attributes
 
 | attribute | effect |
@@ -81,6 +146,7 @@ track. Without it, recordings appear above all MIDI tracks.
 | `track-height` | starting height of each track in px (52–180); without it tracks fit the player's height. Visitors can still change it |
 | `heading-height` | height of the top bar (the track list's heading and the ruler) in px (24–64); 36 by default. Its controls shrink to fit |
 | `transport-height` | height of the transport in px (32–96); 48 by default. Its controls shrink to fit, and it stays one line at every width |
+| `background` | a CSS color or image URL drawn behind the notes; see [Background](#background) |
 | `theme` | `light` or `dark`; follows the system setting when omitted |
 | `soundfont` | SF2, SF3 or DLS URL; defaults to GeneralUser GS |
 | `file-name` | name shown in messages and used for the exported WAV |
@@ -135,8 +201,14 @@ const player = mount(document.querySelector("#slot"), {
   soundFont: sf2ArrayBuffer, // URL or ArrayBuffer, optional
   fileName: "take-3.mid",
   audioTracks: [{ url: "vocals.mp3", label: "Vocals" }],
+  regions: [{ start: 5.83, end: 11.83, look: "fade", color: "teal", tracks: [1, 3] }],
+  background: canvas, // CSS color, image URL, or a canvas or image, optional
   viewMode: "piano-roll"
 });
+
+// These replace what is there, also while playing:
+player.setRegions([{ start: 14, end: 16 }]);
+player.setBackground("#fdf6e3");
 
 player.destroy();
 ```

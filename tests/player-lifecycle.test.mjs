@@ -108,7 +108,13 @@ test("player lifecycle: 100 mounts, idle eviction, resume, stop, end, and destru
     await players[97].play(); players[97].pause();
     assert.equal(contexts.length, countBeforeResume);
     const player = players[0];
-    await player.play(); player.pause();
+    await player.play();
+    const countWhilePlaying = contexts.length;
+    player.setRegions([{ start: 1, end: 2 }]);
+    player.setBackground({ width: 10, height: 10 });
+    assert.equal(player.playing, true, "changing regions or background leaves playback running");
+    assert.equal(contexts.length, countWhilePlaying);
+    player.pause();
     assert.equal(retainedContext.state, "running");
     assert.equal(contexts[98].state, "closed", "least recently used idle engine is evicted");
 
